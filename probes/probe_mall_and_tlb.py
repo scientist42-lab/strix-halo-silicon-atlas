@@ -75,17 +75,17 @@ static __device__ __forceinline__ float4 ld_isa(const float4 * p) {
     u32x4 raw;
     uint64_t addr = reinterpret_cast<uint64_t>(p);
     if constexpr (FLAGS == 1) { // glc
-        asm volatile("global_load_b128 %0, %1, off glc" : "=v"(raw) : "v"(addr) : "memory");
+        asm volatile("global_load_b128 %0, %1, off glc" : "=&v"(raw) : "v"(addr) : "memory");
     } else if constexpr (FLAGS == 2) { // slc
-        asm volatile("global_load_b128 %0, %1, off slc" : "=v"(raw) : "v"(addr) : "memory");
+        asm volatile("global_load_b128 %0, %1, off slc" : "=&v"(raw) : "v"(addr) : "memory");
     } else if constexpr (FLAGS == 3) { // dlc
-        asm volatile("global_load_b128 %0, %1, off dlc" : "=v"(raw) : "v"(addr) : "memory");
+        asm volatile("global_load_b128 %0, %1, off dlc" : "=&v"(raw) : "v"(addr) : "memory");
     } else if constexpr (FLAGS == 4) { // glc slc
-        asm volatile("global_load_b128 %0, %1, off glc slc" : "=v"(raw) : "v"(addr) : "memory");
+        asm volatile("global_load_b128 %0, %1, off glc slc" : "=&v"(raw) : "v"(addr) : "memory");
     } else if constexpr (FLAGS == 5) { // glc slc dlc
-        asm volatile("global_load_b128 %0, %1, off glc slc dlc" : "=v"(raw) : "v"(addr) : "memory");
+        asm volatile("global_load_b128 %0, %1, off glc slc dlc" : "=&v"(raw) : "v"(addr) : "memory");
     } else if constexpr (FLAGS == 6) { // slc dlc
-        asm volatile("global_load_b128 %0, %1, off slc dlc" : "=v"(raw) : "v"(addr) : "memory");
+        asm volatile("global_load_b128 %0, %1, off slc dlc" : "=&v"(raw) : "v"(addr) : "memory");
     } else {
         float4 tmp = *p;
         return tmp;
