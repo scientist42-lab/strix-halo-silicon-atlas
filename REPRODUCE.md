@@ -8,7 +8,7 @@ From the repository root with Git and Python 3.10+ (standard library only):
 python3 -I tools/check_project.py
 ```
 
-This verifies relative file links across all tracked guides, rebuilds the ten
+This verifies relative file links across all tracked guides, rebuilds the thirteen
 published tables in [docs/findings.md](docs/findings.md) verbatim from
 `results/*.json`, cross-checks the 255-counter catalog against the raw audit,
 runs the positive and negative unit tests in `tests/`, and checks GFM tables,
@@ -54,6 +54,15 @@ python3 probes/probe_uma_and_gaps.py
 
 # 5. All 13 ROCm 10.2 GPU PMU blocks (slot limits, 255-counter sweep, 8 tiers, ATT, gpu_metrics_v3_0)
 python3 probes/probe_pmu_rocm102.py
+
+# 6. GTT coherence vs. TLB span sweep (5 allocators including hipHostMallocNonCoherent + GL1/GL2/UTCL2 PMCs)
+python3 probes/probe_gtt_coherence_gap.py
+
+# 7. LDS-tiled WMMA-IU8 vs. SUDOT4 vs. rocBLAS (INT8/BF16/FP16) and hipBLASLt (M = 1..256)
+python3 probes/probe_tiled_gemm_crossover.py
+
+# 8. Interleaved AB/BA DPM=auto vs. high sweep (restores auto on exit; optional ATLAS_LLAMA_BENCH + ATLAS_DPM_MODELS)
+python3 probes/probe_dpm_abba.py
 ```
 
 ## 4. Optional LLM profiling (`NemoChonk-95B` / `llama-bench`)

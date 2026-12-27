@@ -19,7 +19,7 @@ class MeasurementTests(unittest.TestCase):
     def test_published_tables_match_archived_json(self):
         note = meas.FINDINGS.read_text(encoding="utf-8")
         tables = meas.all_tables()
-        self.assertEqual(len(tables), 10)
+        self.assertEqual(len(tables), 13)
         for name, tbl in tables.items():
             self.assertEqual(
                 note.count("\n\n" + tbl + "\n\n"),
@@ -76,6 +76,39 @@ class MeasurementTests(unittest.TestCase):
                 r["bw_med_gbs"] = 270.0
         with self.assertRaisesRegex(ValueError, "256.0 GB/s"):
             meas.table_dlc_hit_control(broken)
+
+    def test_gtt_coherence_rejects_broken_noncoherent_control(self):
+        gtt = json.loads((ROOT / "results" / "gtt_coherence_gap.json").read_text(encoding="utf-8"))
+        broken = copy.deepcopy(gtt)
+        for a in broken["allocators"]:
+            if a["name"] == "hipHostMalloc_NonCoherent":
+                a["pmc_2048m"]["gl2_hit_pct"] = 0.0
+        with self.assertRaisesRegex(ValueError, "restore GL2 caching"):
+            meas.table_gtt_coherence(broken)
+
+    def test_tiled_gemm_rejects_missing_negative_control_or_nonzero_err(self):
+        tg = json.loads((ROOT / "results" / "tiled_gemm_crossover.json").read_text(encoding="utf-8"))
+        b1 = copy.deepcopy(tg)
+        b1["verification"][0]["max_abs_err"] = 1.0
+        with self.assertRaisesRegex(ValueError, "Exact INT8"):
+            meas.table_tiled_gemm(b1)
+        b2 = copy.deepcopy(tg)
+        for v in b2["verification"]:
+            if v["name"] == "neg_control_corrupt_1_weight":
+                v["max_abs_err"] = 0.0
+        with self.assertRaisesRegex(ValueError, "Negative control"):
+            meas.table_tiled_gemm(b2)
+
+    def test_dpm_abba_rejects_reordered_arms_or_wrong_tok_per_j(self):
+        dpm = json.loads((ROOT / "results" / "dpm_abba_sweep.json").read_text(encoding="utf-8"))
+        b1 = copy.deepcopy(dpm)
+        b1["order"] = ["A1", "A2", "B1", "B2"]
+        with self.assertRaisesRegex(ValueError, "AB/BA order"):
+            meas.table_dpm_abba(b1)
+        b2 = copy.deepcopy(dpm)
+        b2["llm_workloads"][0]["tg_tok_per_j"] = 9.999
+        with self.assertRaisesRegex(ValueError, "tok/J mismatch"):
+            meas.table_dpm_abba(b2)
 
     def test_counter_catalog_matches_raw_audit(self):
         audit = json.loads((ROOT / "results" / "pmu_rocm102_audit.json").read_text(encoding="utf-8"))

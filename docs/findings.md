@@ -22,10 +22,10 @@ and `power_dpm_force_performance_level=auto`. Timings are observations on this
 machine; board PPT limits, BIOS AGESA versions, and DPM settings can shift
 clocks and crossovers on other systems.
 
-**Checked offline.** All ten measurement tables below are rebuilt directly from
+**Checked offline.** All thirteen measurement tables below are rebuilt directly from
 `results/*.json` by the Python standard library. The unit tests compare them
 verbatim against this page and include negative controls that reject corrupted
-hit rates, swapped baselines, or missing THP verification.
+hit rates, swapped baselines, missing THP verification, or broken coherence controls.
 
 ```bash
 python3 -I tools/check_measurements.py
@@ -253,17 +253,24 @@ pointer chasing isolates page-size effects from uncoalesced write amplification:
    70.1 GB/s).
 2. Uncoalesced 16 B/thread scatter drops all allocators to 13.3 to 20.2 GB/s
    because of memory-sector write amplification on top of TLB traffic.
-3. On the 2 GiB @ 2 MiB chase, `hipMalloc` remains uniquely fast at 83.2 ns
-   versus 140.7 to 141.5 ns for verified 2 MiB THP `hipHostRegister` and
-   `hipHostMalloc`.
+3. **Why `hipHostRegister` and `hipHostMalloc` trailed `hipMalloc` by 57.5 ns at 2 GiB (coherence control).** A follow-up sweep across all five allocators (`16 MiB` to `4 GiB` at 2 MiB stride) with `GL1C`, `GL2C`, and `UTCL2` PMCs (`probes/probe_gtt_coherence_gap.py`) shows that the 57.5 ns gap is **coherent GPU cache bypass (`MTYPE`)**, not missing page-table coalescing:
 
-**Rerun.** `python3 probes/probe_mall_and_tlb.py`. Data:
-[`results/mall_bypass_and_gpu_tlb.json`](../results/mall_bypass_and_gpu_tlb.json).
+| Allocator (2 MiB stride) | 16 MiB (ns) | 512 MiB (ns) | 2048 MiB (ns) | 4096 MiB (ns) | GL1 @ 16M (%) | GL2 @ 2048M (%) | GL2 @ 4096M (%) | UTCL2 @ 4096M (%) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `hipMalloc` | 36.84 | 80.30 | 84.60 | 149.57 | 99.99 | 99.02 | 48.30 | 21.91 |
+| `hipHostMalloc` (default, coherent) | 137.80 | 149.26 | 146.39 | 177.59 | 0.00 | 0.00 | 0.00 | 18.20 |
+| `hipHostMalloc` (`NonCoherent`) | 36.86 | 73.02 | 77.42 | 140.37 | 99.99 | 99.00 | 48.74 | 22.20 |
+| `mmap` (2 MiB THP) + `hipHostRegister` | 131.07 | 143.58 | 144.61 | 171.46 | 0.00 | 0.00 | 0.00 | 18.84 |
+| `mmap` (4 KiB) + `hipHostRegister` | 132.44 | 135.56 | 146.85 | 137.49 | 0.00 | 0.00 | 0.00 | 8.02 |
 
-**Limits.** The remaining 57.5 ns difference between `hipMalloc` (83.2 ns) and
-verified 2 MiB THP `hipHostRegister` (140.7 ns) at 2 GiB span is isolated to
-the KFD/IOMMU translation path, not missing host THP, and its exact page-table
-level cost remains [open](next.md#2-isolate-the-remaining-575-ns-2-gib-chase-gap-on-hiphostregister).
+   `hipHostMalloc` (default) and `hipHostRegister` (even with 4096 MiB verified 2 MiB THP) record `0.00%` `GL1` and `0.00%` `GL2` hits across every span (`204,112` to `210,250` `GL2C` misses, `0` hits), sending every load out to the 32 MiB MALL (`131` to `149 ns` even at 16 MiB / 8 nodes). Switching one flag (`hipHostMallocNonCoherent`) restores `99.99%` `GL1` and `99.00%` `GL2` hits and matches `hipMalloc` across the full range (`36.86 / 77.42 / 140.37 ns`).
+4. **Refined `UTCL1` / `UTCL2` interpretation.** The same PMC check also refines our initial `hipMalloc` 2 MiB-stride attribution: on `hipMalloc` and `hipHostMallocNonCoherent`, `GL1` drops from `99.99%` (16 MiB) to `0.00%` (512 MiB) because 2 MiB stride aliases into `GL1C` sets, and `GL2` drops from `99.02%` (2048 MiB) to `48.30%` (4096 MiB) from `GL2C` set aliasing. On the coherent allocators (`GL1 = GL2 = 0%` at every span), the pure `UTCL2` 1024-entry (`2 GiB`) miss step is isolated cleanly without cache confounding: `UTCL2` busy jumps from `0.62..0.68%` to `18.20..18.84%` at 4096 MiB and latency increases by `+26.9` to `+31.2 ns` (`144.6 -> 171.5 ns`; `146.4 -> 177.6 ns`).
+
+**Rerun.** `python3 probes/probe_mall_and_tlb.py` and `python3 probes/probe_gtt_coherence_gap.py`. Data:
+[`results/mall_bypass_and_gpu_tlb.json`](../results/mall_bypass_and_gpu_tlb.json),
+[`results/gtt_coherence_gap.json`](../results/gtt_coherence_gap.json).
+
+**Limits.** On `mmap_4K_reg`, 4096 MiB latency (137.49 ns, `UTCL2` busy 8.02%) is lower than at 2048 MiB (146.85 ns) because single-thread serial chasing under `DPM=auto` can shift clock state slightly between short runs; the `UTCL2` 1024-entry step is established on the 2 MiB-backed coherent arms (`hipHostMalloc` and `mmap_2M_THP_reg`).
 
 ---
 
@@ -364,15 +371,31 @@ the untiled global-memory loop loses cache reuse (all 7 measured rows shown):
 | 64 | 3.7620 | 0.4439 | 0.2171 | 0.49x |
 | 128 | 7.5004 | 2.6489 | 0.4076 | 0.15x |
 
-**Rerun.** `python3 probes/probe_lds_and_wmma.py`. Data:
-[`results/lds_and_wmma_roofline.json`](../results/lds_and_wmma_roofline.json).
+To remove the untiled global-memory collapse at `M >= 64`, `probes/probe_tiled_gemm_crossover.py` compares LDS-tiled `WMMA-IU8` (`32x64` output tile, `+16 B`-padded LDS), LDS-tiled `SUDOT4` (`+8 B`-padded LDS), `rocBLAS` (`INT8`, `BF16`, `FP16`), and `hipBLASLt` (`BF16`) on identical device buffers (`N = K = 3072`, median of 15 runs after 5 warmup runs; exact CPU verification at `M = 64` gives `max_abs_err = 0` for all three INT8 kernels, `0.000000` for `rocBLAS` BF16/FP16, `0.000013` for `hipBLASLt` BF16, and `max_abs_err = 3` on a 1-weight corruption negative control):
 
-**Limits.** The `M = 8` crossover applies specifically to the untiled kernels
-in `probe_lds_and_wmma.py`. LDS-tiled `MMQ` or `rocBLAS` kernels avoid the
-`M >= 64` collapse and may cross over at a different `M` (see
-[next.md](next.md#3-measure-tiled-mmq-and-rocblas-small-batch-gemm-crossovers)).
-Sustained 2.90 GHz without STAPM droop depends on the host board's 130+ W PPT
-budget and cooling.
+| M | Tiled WMMA-IU8 (ms) | Tiled SUDOT4 (ms) | `rocBLAS` INT8 (ms) | `rocBLAS` BF16 (ms) | `rocBLAS` FP16 (ms) | `hipBLASLt` BF16 (ms) | `hipBLASLt` vs `rocBLAS` BF16 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.0907 | 0.0869 | 0.0819 | 0.0602 | 0.0599 | 0.1246 | 0.48x |
+| 2 | 0.0906 | 0.0871 | 0.0821 | 0.2329 | 0.2254 | 0.1308 | 1.78x |
+| 4 | 0.0937 | 0.0900 | 0.0829 | 0.2327 | 0.2258 | 0.1268 | 1.84x |
+| 8 | 0.0945 | 0.0916 | 0.0831 | 0.2330 | 0.2256 | 0.1268 | 1.84x |
+| 16 | 0.0989 | 0.1015 | 0.0833 | 0.2337 | 0.2267 | 0.1274 | 1.83x |
+| 32 | 0.1144 | 0.1101 | 0.0837 | 0.2369 | 0.2297 | 0.1274 | 1.86x |
+| 64 | 0.1225 | 0.1406 | 0.0846 | 0.4315 | 0.4203 | 0.2646 | 1.63x |
+| 128 | 0.1488 | 0.3340 | 0.0843 | 0.5855 | 0.4703 | 0.4775 | 1.23x |
+| 256 | 0.3637 | 0.5229 | 0.1205 | 1.0121 | 0.8948 | 0.8789 | 1.15x |
+
+Three findings appear once LDS tiling and vendor libraries are compared side by side:
+
+1. **LDS tiling removes the `M >= 64` collapse.** Tiled `WMMA-IU8` stays within 4% of tiled `SUDOT4` for `M = 1..8`, crosses over at `M = 16` (`0.0989` vs. `0.1015 ms`), and leads by `2.24x` at `M = 128` (`0.1488` vs. `0.3340 ms`, 16.23 vs. 7.23 TOPS) and `1.44x` at `M = 256`.
+2. **`rocBLAS` INT8 leads from `M = 1` through `M = 256` among INT8 options** (`0.0819` to `0.0846 ms` up to `M = 128`, reaching `28.66 TOPS`, and `0.1205 ms` / `40.10 TOPS` at `M = 256`).
+3. **`rocBLAS` BF16/FP16 hits a 3.9x latency cliff at `M = 2..32` on ROCm 10.2 (`gfx1151`).** At `M = 1`, `rocBLAS` BF16/FP16 dispatches a fast GEMV kernel (`0.0602` / `0.0599 ms`). From `M = 2` to `M = 32`, `rocBLAS` jumps to `0.2327..0.2369 ms`, where **`hipBLASLt` BF16 is `1.78x` to `1.86x` faster** (`0.1268..0.1308 ms`) and remains `1.63x` faster at `M = 64` and `1.15x..1.23x` faster at `M = 128..256`.
+
+**Rerun.** `python3 probes/probe_lds_and_wmma.py` and `python3 probes/probe_tiled_gemm_crossover.py`. Data:
+[`results/lds_and_wmma_roofline.json`](../results/lds_and_wmma_roofline.json),
+[`results/tiled_gemm_crossover.json`](../results/tiled_gemm_crossover.json).
+
+**Limits.** `N = K = 3072` INT8 weights (`9.0 MiB`) and BF16 weights (`18.0 MiB`) fit inside the 32 MiB MALL; larger multi-layer weight sweeps that miss MALL will be LPDDR5X-bandwidth-bound at small `M` regardless of GEMM library. Sustained 2.90 GHz without STAPM droop depends on the host board's 130+ W PPT budget and cooling.
 
 ---
 
@@ -548,3 +571,67 @@ heavy `--pmc` passes. Heavy `--pmc` passes ran with
 build. Pass P2 aborted under HIP Graphs (`pass_p2_rc = -6` on `tg16`), so
 `GCEA_SARB_STALLED` and `TD_*` counters come from the graph-disabled passes
 and should not be extrapolated to graph-enabled dispatch overhead.
+
+---
+
+## 10. Does pinning `DPM=high` improve throughput, and at what power cost?
+
+**Status.** **Observed** in an interleaved AB/BA run (`A1=auto`, `B1=high`,
+`B2=high`, `A2=auto`) on the tested workstation (`power_dpm_force_performance_level`
+restored to `auto` on exit).
+
+**Controls.** Interleaving `auto, high, high, auto` controls for thermal drift
+and page-cache warming. Standalone sustained HIP microbenchmarks (`read_16m_mall`,
+`read_128m_dram`, `wmma_bf16`) served as steady-state GPU controls alongside
+two real MoE LLM workloads (`Nemotron-30B-A3B-IQ4_NL_M`, 18.9 GB, `r = 2`, and
+`NemoChonk-95B-A7B-UD-Q4_K_XL`, 49.7 GiB, `r = 1`), sampled at 20 Hz via
+264-byte `gpu_metrics_v3_0`.
+
+**Result.**
+
+- **Idle power:** `DPM=auto` idles at 719 MHz GFX / 1654 MHz FCLK and 29.4 W
+  socket power (`A1`); `DPM=high` pins 2900 MHz GFX / 2000 MHz FCLK and raises
+  idle socket power to 47.3 to 52.3 W (**+17.9 to +22.9 W**).
+- **Sustained HIP microbenchmarks (no benefit from `DPM=high`):**
+  `read_16m_mall` stays at 998.10 / 998.27 GB/s (`auto`) vs. 998.39 / 998.10
+  GB/s (`high`); `read_128m_dram` at 237.17 / 235.20 vs. 235.63 / 232.60 GB/s;
+  `wmma_bf16` at 55.13 / 55.07 vs. 54.91 / 54.89 TFLOPS. Under steady load,
+  `DPM=auto` ramps to full clock without throttling throughput.
+- **LLM prefill and decode (`llama-bench`, ROCm 10.2):**
+
+| Model | Arm | DPM | Prefill (t/s) | Prefill power (W) | Prefill GFX (MHz) | Decode (t/s) | Decode power (W) | Decode GFX (MHz) | Decode (tok/J) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Nemotron-30B-A3B (`pp512`/`tg64`) | A1 | `auto` | 2331.95 | 50.2 | 1708 | 60.24 | 79.5 | 2474 | 0.757 |
+| Nemotron-30B-A3B (`pp512`/`tg64`) | B1 | `high` | 2297.33 | 66.8 | 2790 | 65.07 | 86.4 | 2877 | 0.753 |
+| Nemotron-30B-A3B (`pp512`/`tg64`) | B2 | `high` | 2238.19 | 72.1 | 2871 | 65.17 | 85.0 | 2878 | 0.767 |
+| Nemotron-30B-A3B (`pp512`/`tg64`) | A2 | `auto` | 2329.10 | 67.4 | 1791 | 64.80 | 79.4 | 2343 | 0.816 |
+| NemoChonk-95B-A7B (`pp128`/`tg16`) | A1 | `auto` | 705.95 | 52.4 | 1726 | 32.13 | 65.6 | 2042 | 0.490 |
+| NemoChonk-95B-A7B (`pp128`/`tg16`) | B1 | `high` | 689.49 | 71.2 | 2898 | 32.03 | 64.9 | 2899 | 0.493 |
+| NemoChonk-95B-A7B (`pp128`/`tg16`) | B2 | `high` | 471.72 | 69.1 | 2899 | 33.18 | 55.8 | 2900 | 0.595 |
+| NemoChonk-95B-A7B (`pp128`/`tg16`) | A2 | `auto` | 707.03 | 61.4 | 1748 | 26.24 | 58.1 | 1905 | 0.452 |
+
+1. **Prefill is slower under `DPM=high` while drawing more power.** On
+   `Nemotron-30B-A3B`, `DPM=auto` averages 2330.5 t/s at 58.8 W versus 2267.8
+   t/s (**-2.7%**) at 69.5 W (**+10.7 W**) under `DPM=high`. On `NemoChonk-95B`,
+   `DPM=auto` holds 706.0 / 707.0 t/s at 52.4 / 61.4 W while `DPM=high` drops
+   to 689.5 t/s (`B1`) and 471.7 t/s (`B2`) at ~70 W.
+2. **Short decode bursts gain stability under `DPM=high`.** On
+   `Nemotron-30B-A3B` `tg64`, `DPM=high` holds 65.07 / 65.17 t/s (0.10 t/s
+   spread) versus 60.24 / 64.80 t/s under `DPM=auto` (**+4.2%** mean, removing
+   the cold-start ramp penalty seen in `A1`) at +6.2 W load power (79.5 W vs.
+   85.7 W, slightly lower decode efficiency: 0.760 vs. 0.787 tok/J). On
+   `NemoChonk-95B` `tg16`, `DPM=high` holds 32.03 / 33.18 t/s vs. 32.13 / 26.24
+   t/s under `DPM=auto` (+11.7% mean).
+
+**Rerun.** `python3 probes/probe_dpm_abba.py` (set `ATLAS_LLAMA_BENCH` and
+`ATLAS_DPM_MODELS` to include `llama-bench` models). Data:
+[`results/dpm_abba_sweep.json`](../results/dpm_abba_sweep.json).
+
+**Limits.** Two caveats apply to the telemetry and 95B rows: (1) `gpu_metrics_v3_0`
+`average_gfxclk_frequency` and `average_socket_power` are SMU rolling averages
+with a ~1 to 2 s time constant (evidenced by `A1 wmma_bf16` sustaining 55.13
+TFLOPS, which physically requires ~2890 MHz, while `gpu_metrics` averaged 1151
+MHz over the short burst, and by `A2` idle still decaying at 1650 MHz 0.5 s
+after leaving `high`); (2) `NemoChonk-95B` used `r = 1` per arm and showed
+single-run variance (`B2 pp128 = 471.72`, `A2 tg16 = 26.24`), so steady-state
+long-generation (`tg512`, `r >= 5`) measurements remain useful on large models.

@@ -332,12 +332,103 @@ def table_dlc_hit_control(data: dict) -> str:
     return "\n".join(lines)
 
 
+def table_gtt_coherence(data: dict) -> str:
+    labels = {
+        "hipMalloc": "`hipMalloc`",
+        "hipHostMalloc_Default": "`hipHostMalloc` (default, coherent)",
+        "hipHostMalloc_NonCoherent": "`hipHostMalloc` (`NonCoherent`)",
+        "mmap_2M_THP_reg": "`mmap` (2 MiB THP) + `hipHostRegister`",
+        "mmap_4K_reg": "`mmap` (4 KiB) + `hipHostRegister`",
+    }
+    rows = data["allocators"]
+    if len(rows) != 5:
+        raise ValueError(f"Expected 5 GTT coherence allocators, found {len(rows)}")
+    by_name = {r["name"]: r for r in rows}
+    nc = by_name["hipHostMalloc_NonCoherent"]
+    if nc["pmc_2048m"]["gl2_hit_pct"] < 98.0 or nc["span_lat_ns"]["2048"] >= 90.0:
+        raise ValueError("hipHostMalloc_NonCoherent control must restore GL2 caching (>=98%) and <90 ns at 2 GiB")
+    for coh in ("hipHostMalloc_Default", "mmap_2M_THP_reg", "mmap_4K_reg"):
+        if by_name[coh]["pmc_2048m"]["gl2_hit_pct"] > 1.0:
+            raise ValueError(f"Coherent allocator {coh} unexpectedly cached in GL2")
+    lines = [
+        "| Allocator (2 MiB stride) | 16 MiB (ns) | 512 MiB (ns) | 2048 MiB (ns) | 4096 MiB (ns) | GL1 @ 16M (%) | GL2 @ 2048M (%) | GL2 @ 4096M (%) | UTCL2 @ 4096M (%) |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in rows:
+        sp = r["span_lat_ns"]
+        lines.append(
+            f"| {labels[r['name']]} | {sp['16']:.2f} | {sp['512']:.2f} | {sp['2048']:.2f} | {sp['4096']:.2f} | "
+            f"{r['pmc_16m']['gl1_hit_pct']:.2f} | {r['pmc_2048m']['gl2_hit_pct']:.2f} | "
+            f"{r['pmc_4096m']['gl2_hit_pct']:.2f} | {r['pmc_4096m']['utcl2_busy_pct']:.2f} |"
+        )
+    return "\n".join(lines)
+
+
+def table_tiled_gemm(data: dict) -> str:
+    ver = {v["name"]: v["max_abs_err"] for v in data["verification"]}
+    for exact in ("tiled_wmma_iu8", "tiled_sdot4", "rocblas_i8"):
+        if ver.get(exact) != 0.0:
+            raise ValueError(f"Exact INT8 verification failed for {exact}: {ver.get(exact)}")
+    if ver.get("neg_control_corrupt_1_weight", 0.0) <= 0.0:
+        raise ValueError("Negative control must detect corrupted weight entry")
+    rows = data["rows"]
+    if len(rows) != 9:
+        raise ValueError(f"Expected 9 tiled GEMM rows, found {len(rows)}")
+    lines = [
+        "| M | Tiled WMMA-IU8 (ms) | Tiled SUDOT4 (ms) | `rocBLAS` INT8 (ms) | `rocBLAS` BF16 (ms) | `rocBLAS` FP16 (ms) | `hipBLASLt` BF16 (ms) | `hipBLASLt` vs `rocBLAS` BF16 |",
+        "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in rows:
+        rb_bf = check_positive_finite(float(r["rocblas_bf16_ms"]), "rocblas_bf16_ms")
+        hlt_bf = check_positive_finite(float(r["hipblaslt_bf16_ms"]), "hipblaslt_bf16_ms")
+        ratio = rb_bf / hlt_bf
+        lines.append(
+            f"| {r['M']} | {r['tiled_wmma_iu8_ms']:.4f} | {r['tiled_sdot4_ms']:.4f} | "
+            f"{r['rocblas_i8_ms']:.4f} | {rb_bf:.4f} | {r['rocblas_fp16_ms']:.4f} | "
+            f"{hlt_bf:.4f} | {ratio:.2f}x |"
+        )
+    return "\n".join(lines)
+
+
+def table_dpm_abba(data: dict) -> str:
+    if data.get("order") != ["A1", "B1", "B2", "A2"]:
+        raise ValueError(f"Expected AB/BA order A1,B1,B2,A2, got {data.get('order')}")
+    rows = data["llm_workloads"]
+    if len(rows) != 8:
+        raise ValueError(f"Expected 8 LLM AB/BA rows (4 arms x 2 models), found {len(rows)}")
+    lines = [
+        "| Model | Arm | DPM | Prefill (t/s) | Prefill power (W) | Prefill GFX (MHz) | Decode (t/s) | Decode power (W) | Decode GFX (MHz) | Decode (tok/J) |",
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for model in ("Nemotron-30B-A3B-IQ4_NL_M", "NemoChonk-95B-A7B-UD-Q4_K_XL"):
+        sub = [r for r in rows if r["model"] == model]
+        if [r["arm"] for r in sub] != ["A1", "B1", "B2", "A2"]:
+            raise ValueError(f"Incomplete AB/BA arms for {model}")
+        short = "Nemotron-30B-A3B (`pp512`/`tg64`)" if "30B" in model else "NemoChonk-95B-A7B (`pp128`/`tg16`)"
+        for r in sub:
+            pp_t = r["pp_telem"]
+            tg_t = r["tg_telem"]
+            tg_tps = check_positive_finite(float(r["tg_tps"]), f"{model} {r['arm']} tg_tps")
+            tg_w = check_positive_finite(float(tg_t["socket_power_w"]), f"{model} {r['arm']} tg_w")
+            tpj = tg_tps / tg_w
+            if not math.isclose(tpj, float(r["tg_tok_per_j"]), abs_tol=0.002, rel_tol=0.0):
+                raise ValueError(f"tok/J mismatch for {model} {r['arm']}")
+            lines.append(
+                f"| {short} | {r['arm']} | `{r['dpm']}` | {r['pp_tps']:.2f} | {pp_t['socket_power_w']:.1f} | "
+                f"{pp_t['gfxclk_mhz']:.0f} | {tg_tps:.2f} | {tg_w:.1f} | {tg_t['gfxclk_mhz']:.0f} | {tpj:.3f} |"
+            )
+    return "\n".join(lines)
+
+
 def all_tables() -> dict[str, str]:
     df = json.loads((RESULTS / "df_mall_direct_counters.json").read_text(encoding="utf-8"))
     mt = json.loads((RESULTS / "mall_bypass_and_gpu_tlb.json").read_text(encoding="utf-8"))
     pmu = json.loads((RESULTS / "pmu_rocm102_audit.json").read_text(encoding="utf-8"))
     lds = json.loads((RESULTS / "lds_and_wmma_roofline.json").read_text(encoding="utf-8"))
     uma = json.loads((RESULTS / "uma_coherence_and_special_pmus.json").read_text(encoding="utf-8"))
+    gtt = json.loads((RESULTS / "gtt_coherence_gap.json").read_text(encoding="utf-8"))
+    tgemm = json.loads((RESULTS / "tiled_gemm_crossover.json").read_text(encoding="utf-8"))
+    dpm = json.loads((RESULTS / "dpm_abba_sweep.json").read_text(encoding="utf-8"))
     if struct.calcsize(GPU_METRICS_V3_0_FMT) != 264:
         raise ValueError(f"gpu_metrics_v3_0 struct size must be 264 B, got {struct.calcsize(GPU_METRICS_V3_0_FMT)}")
     return {
@@ -347,10 +438,13 @@ def all_tables() -> dict[str, str]:
         "dlc_hit_control": table_dlc_hit_control(mt),
         "gpu_tiers": table_gpu_tiers(pmu),
         "allocators": table_allocators(mt),
+        "gtt_coherence": table_gtt_coherence(gtt),
         "lds": table_lds(lds),
         "compute": table_compute(lds),
         "small_gemm": table_small_gemm(lds),
+        "tiled_gemm": table_tiled_gemm(tgemm),
         "uma_crossover": table_uma_crossover(uma),
+        "dpm_abba": table_dpm_abba(dpm),
     }
 
 

@@ -1,0 +1,260 @@
+{
+  "stride_mb": 2,
+  "allocators": [
+    {
+      "name": "hipMalloc",
+      "kind": 0,
+      "anon_huge_mb": 0.0,
+      "span_lat_ns": {
+        "16": 36.84,
+        "64": 36.83,
+        "128": 36.83,
+        "256": 43.12,
+        "512": 80.3,
+        "1024": 78.9,
+        "2048": 84.6,
+        "4096": 149.57
+      },
+      "pmc_16m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 19.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 10.0,
+        "gl1_hit_pct": 99.99,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.02
+      },
+      "pmc_512m": {
+        "gl2_hit": 203840.0,
+        "gl2_miss": 483.0,
+        "gl2_hit_pct": 99.76,
+        "ea_rdreq_128b": 258.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.27
+      },
+      "pmc_2048m": {
+        "gl2_hit": 203072.0,
+        "gl2_miss": 2010.0,
+        "gl2_hit_pct": 99.02,
+        "ea_rdreq_128b": 1026.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 9.85
+      },
+      "pmc_4096m": {
+        "gl2_hit": 101552.0,
+        "gl2_miss": 108679.0,
+        "gl2_hit_pct": 48.3,
+        "ea_rdreq_128b": 106642.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 21.91
+      }
+    },
+    {
+      "name": "hipHostMalloc_Default",
+      "kind": 1,
+      "anon_huge_mb": 0.0,
+      "span_lat_ns": {
+        "16": 137.8,
+        "64": 135.93,
+        "128": 143.7,
+        "256": 142.55,
+        "512": 149.26,
+        "1024": 135.37,
+        "2048": 146.39,
+        "4096": 177.59
+      },
+      "pmc_16m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 204112.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 2.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.01
+      },
+      "pmc_512m": {
+        "gl2_hit": 108.0,
+        "gl2_miss": 204631.0,
+        "gl2_hit_pct": 0.05,
+        "ea_rdreq_128b": 23.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.25
+      },
+      "pmc_2048m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 205129.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 2.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.68
+      },
+      "pmc_4096m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 210246.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 2.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 18.2
+      }
+    },
+    {
+      "name": "hipHostMalloc_NonCoherent",
+      "kind": 2,
+      "anon_huge_mb": 0.0,
+      "span_lat_ns": {
+        "16": 36.86,
+        "64": 40.99,
+        "128": 42.7,
+        "256": 46.83,
+        "512": 73.02,
+        "1024": 73.35,
+        "2048": 77.42,
+        "4096": 140.37
+      },
+      "pmc_16m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 25.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 10.0,
+        "gl1_hit_pct": 99.99,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.03
+      },
+      "pmc_512m": {
+        "gl2_hit": 203840.0,
+        "gl2_miss": 521.0,
+        "gl2_hit_pct": 99.75,
+        "ea_rdreq_128b": 258.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.32
+      },
+      "pmc_2048m": {
+        "gl2_hit": 203072.0,
+        "gl2_miss": 2056.0,
+        "gl2_hit_pct": 99.0,
+        "ea_rdreq_128b": 1026.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 11.28
+      },
+      "pmc_4096m": {
+        "gl2_hit": 102476.0,
+        "gl2_miss": 107767.0,
+        "gl2_hit_pct": 48.74,
+        "ea_rdreq_128b": 105718.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 22.2
+      }
+    },
+    {
+      "name": "mmap_2M_THP_reg",
+      "kind": 3,
+      "anon_huge_mb": 4096.0,
+      "span_lat_ns": {
+        "16": 131.07,
+        "64": 131.88,
+        "128": 135.72,
+        "256": 135.58,
+        "512": 143.58,
+        "1024": 140.48,
+        "2048": 144.61,
+        "4096": 171.46
+      },
+      "pmc_16m": {
+        "gl2_hit": 106.0,
+        "gl2_miss": 204405.0,
+        "gl2_hit_pct": 0.05,
+        "ea_rdreq_128b": 25.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.09
+      },
+      "pmc_512m": {
+        "gl2_hit": 109.0,
+        "gl2_miss": 204701.0,
+        "gl2_hit_pct": 0.05,
+        "ea_rdreq_128b": 25.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.25
+      },
+      "pmc_2048m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 205128.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 2.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.62
+      },
+      "pmc_4096m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 210250.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 2.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 18.84
+      }
+    },
+    {
+      "name": "mmap_4K_reg",
+      "kind": 4,
+      "anon_huge_mb": 0.0,
+      "span_lat_ns": {
+        "16": 132.44,
+        "64": 155.55,
+        "128": 158.53,
+        "256": 145.8,
+        "512": 135.56,
+        "1024": 146.39,
+        "2048": 146.85,
+        "4096": 137.49
+      },
+      "pmc_16m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 204114.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 2.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.01
+      },
+      "pmc_512m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 204394.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 2.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 0.18
+      },
+      "pmc_2048m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 205257.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 2.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 1.09
+      },
+      "pmc_4096m": {
+        "gl2_hit": 0.0,
+        "gl2_miss": 220841.0,
+        "gl2_hit_pct": 0.0,
+        "ea_rdreq_128b": 2.0,
+        "gl1_hit_pct": 0.0,
+        "tcp_hit_pct": 0.0,
+        "utcl2_busy_pct": 8.02
+      }
+    }
+  ]
+}

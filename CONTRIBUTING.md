@@ -55,7 +55,7 @@ git diff --cached --check
 ```
 
 This checks relative file links across all tracked Markdown guides, rebuilds
-the ten published measurement tables in `docs/findings.md` verbatim from
+the thirteen published measurement tables in `docs/findings.md` verbatim from
 `results/*.json`, verifies the 255-counter catalog against the raw audit, runs
 all positive and negative unit tests in `tests/`, and checks GFM tables, SVGs,
 and Python syntax.
