@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use these AMD Strix Halo (gfx1151) measurements, probes, or ROCm 10.2 PMU audits, please cite this repository."
+type: dataset
+title: "AMD Strix Halo (gfx1151) Live-Silicon Microarchitecture and ROCm 10.2 PMU Atlas"
+authors:
+  - alias: "scientist42-lab"
+    name: "Scientist42"
+version: "1.0.0"
+date-released: "2026-12-27"
+license: MIT
+repository-code: "https://github.com/scientist42-lab/strix-halo-silicon-atlas"
+keywords:
+  - AMD Strix Halo
+  - gfx1151
+  - RDNA 3.5
+  - Radeon 8060S
+  - ROCm 10.2
+  - amd_df
+  - MALL
+  - GPU microarchitecture
+  - performance counters

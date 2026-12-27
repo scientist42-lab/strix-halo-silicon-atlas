@@ -1,5 +1,11 @@
 # strix-halo-silicon-atlas · AMD Strix Halo (`gfx1151`) measurements and PMUs
 
+[![Verify](https://github.com/scientist42-lab/strix-halo-silicon-atlas/actions/workflows/verify.yml/badge.svg)](https://github.com/scientist42-lab/strix-halo-silicon-atlas/actions/workflows/verify.yml)
+![Silicon: Strix Halo gfx1151](assets/badges/silicon.svg)
+![Stack: ROCm 10.2 | Linux 7.3.9](assets/badges/stack.svg)
+![PMUs: 185/255 live](assets/badges/pmus.svg)
+[![License: MIT](assets/badges/license.svg)](LICENSE)
+
 **Work in progress.** Measurements and probes are actively updated as follow-up
 controls and second-machine checks land. For the current scope and verification
 status of every claim see the [status table](docs/status.md), which separates
