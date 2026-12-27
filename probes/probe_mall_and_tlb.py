@@ -108,6 +108,12 @@ static __device__ __forceinline__ void st_isa(float4 * p, float4 v) {
     }
 }
 
+static __device__ __forceinline__ float wave_reduce_sum(float v) {
+    #pragma unroll
+    for (int off = 16; off > 0; off >>= 1) v += __shfl_xor(v, off);
+    return v;
+}
+
 __global__ void k_prime_hot(const float4 * __restrict__ src, float * __restrict__ out, size_t n4) {
     size_t tid = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
     size_t stride = (size_t)gridDim.x * blockDim.x;
@@ -119,7 +125,8 @@ __global__ void k_prime_hot(const float4 * __restrict__ src, float * __restrict_
         }
         asm volatile("" : "+v"(acc));
     }
-    if (tid == 0) out[0] = acc;
+    acc = wave_reduce_sum(acc);
+    if ((threadIdx.x & 31) == 0) out[(blockIdx.x * (blockDim.x >> 5)) + (threadIdx.x >> 5)] = acc;
 }
 
 // Single-pass probe of 16 MiB hot buffer (cached read): measures whether hot buffer stayed in 32 MiB MALL!
@@ -131,7 +138,8 @@ __global__ void k_probe_hot(const float4 * __restrict__ src, float * __restrict_
         float4 v = src[i];
         acc += (v.x + v.y) + (v.z + v.w);
     }
-    if (tid == 0) out[0] = acc;
+    acc = wave_reduce_sum(acc);
+    if ((threadIdx.x & 31) == 0) out[(blockIdx.x * (blockDim.x >> 5)) + (threadIdx.x >> 5)] = acc;
 }
 
 template <int MODE>
@@ -146,7 +154,8 @@ __global__ void k_inter_read(const float4 * __restrict__ src, float * __restrict
         else v = ld_isa<MODE - 1>(src + i); // MODE 2..7 -> FLAGS 1..6
         acc += (v.x + v.y) + (v.z + v.w);
     }
-    if (tid == 0) out[0] = acc;
+    acc = wave_reduce_sum(acc);
+    if ((threadIdx.x & 31) == 0) out[(blockIdx.x * (blockDim.x >> 5)) + (threadIdx.x >> 5)] = acc;
 }
 
 template <int MODE>
@@ -198,7 +207,7 @@ int main(int argc, char ** argv) {
     if (hipMalloc(&d_hot, hot_bytes) != hipSuccess) return 2;
     if (hipMalloc(&d_int, int_bytes) != hipSuccess) return 2;
     if (hipMalloc(&d_flush, flush_bytes) != hipSuccess) return 2;
-    if (hipMalloc(&d_out, 64) != hipSuccess) return 2;
+    if (hipMalloc(&d_out, 320 * 8 * sizeof(float)) != hipSuccess) return 2;
     (void)hipMemset(d_hot, 0x3f, hot_bytes);
     (void)hipMemset(d_int, 0x3f, int_bytes);
     (void)hipMemset(d_flush, 0x3f, flush_bytes);
@@ -416,7 +425,7 @@ int main(int argc, char ** argv) {
 
     uint64_t * d_out = nullptr;
     float    * d_fout = nullptr;
-    if (hipMalloc(&d_out, 64) != hipSuccess) return 2;
+    if (hipMalloc(&d_out, 320 * 8 * sizeof(float)) != hipSuccess) return 2;
     if (hipMalloc(&d_fout, 64) != hipSuccess) return 2;
 
     if (mode == 0) {
