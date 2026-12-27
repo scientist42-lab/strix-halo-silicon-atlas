@@ -22,7 +22,7 @@ and `power_dpm_force_performance_level=auto`. Timings are observations on this
 machine; board PPT limits, BIOS AGESA versions, and DPM settings can shift
 clocks and crossovers on other systems.
 
-**Checked offline.** All nine measurement tables below are rebuilt directly from
+**Checked offline.** All ten measurement tables below are rebuilt directly from
 `results/*.json` by the Python standard library. The unit tests compare them
 verbatim against this page and include negative controls that reject corrupted
 hit rates, swapped baselines, or missing THP verification.
@@ -140,17 +140,46 @@ buffer:
 
 Three mechanisms are isolated cleanly:
 
-1. **`dlc` bypasses MALL; `slc` alone does not.** Every read arm without `dlc`
-   (`glc`, `slc`, `glc slc`) drops the hot probe to 207.8 to 208.5 GB/s. Every
-   read arm with `dlc` retains 93.1% to 103.2% (697.2 to 749.0 GB/s). Inspecting
-   `hipcc -O3 -S --cuda-device-only` confirms `__builtin_nontemporal_load` emits
+1. **`dlc` is hit-on-hit and no-allocate-on-miss; `slc` alone evicts MALL.**
+   Every read arm without `dlc` (`glc`, `slc`, `glc slc`) drops the hot probe to
+   207.8 to 208.5 GB/s. Every read arm with `dlc` retains 93.1% to 103.2% (697.2
+   to 749.0 GB/s). Inspecting `hipcc -O3 -S --cuda-device-only` confirms
+   `__builtin_nontemporal_load` emits
    `global_load_b128 v[8:11], v[6:7], off slc dlc` and
    `__builtin_nontemporal_store` emits
    `global_store_b128 v[6:7], v[0:3], off offset:-8 glc slc dlc`.
-2. **Cached writes leave dirty writebacks in MALL.** A 64 MiB cached write drops
-   the following 16 MiB read to 95.4 GB/s (2926.4 ns GL1 latency, EA stall/busy
-   26.78). `__builtin_nontemporal_store` leaves the hot buffer at 770.4 GB/s.
-3. **CPU traffic evicts GPU MALL residency.** A 128 MiB 16-thread CPU stream
+2. **Why `ARM2/5/7/8` interferer bandwidth exceeded 256 GB/s (flush-buffer
+   control).** In the initial 15-arm run above, the pre-arm flush read `d_int`
+   itself before priming the 16 MiB `d_hot` buffer, leaving roughly 16 MiB of
+   `d_int` still resident in the other half of the 32 MiB MALL. A cached scan
+   allocates on misses in the first half of `d_int` and self-evicts those
+   leftover lines before reaching them (221.2 to 232.4 GB/s). A `dlc` scan does
+   not allocate on misses, so it hits the remaining ~16 MiB of `d_int` in MALL
+   at full cache speed (harmonic average 256.4 to 281.8 GB/s). A follow-up
+   control flushing MALL with a separate 128 MiB buffer drops the 64 MiB NT
+   interferer cleanly to 235.61 GB/s (below the 256.0 GB/s wire ceiling), while
+   reading a MALL-resident 16 MiB buffer directly via `__builtin_nontemporal_load`
+   hits MALL at 636.51 GB/s (identical to cached 634.56 GB/s):
+
+| Control case (median of 5 runs) | Read BW (GB/s) | Hot 16 MiB probe (GB/s) |
+| --- | ---: | ---: |
+| Flush with `d_int` -> 64 MiB cached read | 232.35 | 209.62 |
+| Flush with `d_int` -> 64 MiB NT (`slc dlc`) read | 281.79 | 637.46 |
+| Flush with separate 128 MiB buffer -> 64 MiB cached read | 234.95 | 214.11 |
+| Flush with separate 128 MiB buffer -> 64 MiB NT (`slc dlc`) read | 235.61 | 636.49 |
+| Direct read of MALL-resident 16 MiB buffer via NT (`slc dlc`) | 636.51 | n/a |
+| Direct read of MALL-resident 16 MiB buffer via cached load | 634.56 | n/a |
+
+   The probe script (`probes/probe_mall_and_tlb.py`) now uses a separate
+   128 MiB flush buffer for future runs; the original 15-arm dataset is kept
+   intact above alongside this control.
+3. **Cached writes absorb into MALL and leave dirty writebacks.** Cached 64 MiB
+   writes (`ARM9/11/12/13`) measure 298.0 to 327.8 GB/s because up to 32 MiB
+   write-allocates into MALL before spilling to LPDDR5X; those dirty lines drop
+   the following 16 MiB read to 92.8 to 100.6 GB/s (2926.4 ns GL1 latency, EA
+   stall/busy 26.78). `__builtin_nontemporal_store` bypasses MALL write
+   allocation (184.5 GB/s) and leaves the hot buffer at 770.4 GB/s.
+4. **CPU traffic evicts GPU MALL residency.** A 128 MiB 16-thread CPU stream
    drops the GPU hot probe from 732.6 to 211.4 GB/s.
 
 When `amd-uncore` is unavailable, GPU-side `GL1C_GL2_REQ_READ_LATENCY / GL1C_REQ_MISS`

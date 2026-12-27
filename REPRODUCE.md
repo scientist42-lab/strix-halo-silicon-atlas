@@ -8,7 +8,7 @@ From the repository root with Git and Python 3.10+ (standard library only):
 python3 -I tools/check_project.py
 ```
 
-This verifies relative file links across all tracked guides, rebuilds the nine
+This verifies relative file links across all tracked guides, rebuilds the ten
 published tables in [docs/findings.md](docs/findings.md) verbatim from
 `results/*.json`, cross-checks the 255-counter catalog against the raw audit,
 runs the positive and negative unit tests in `tests/`, and checks GFM tables,

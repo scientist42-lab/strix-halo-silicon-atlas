@@ -309,6 +309,29 @@ def table_uma_crossover(data: dict) -> str:
     return "\n".join(lines)
 
 
+def table_dlc_hit_control(data: dict) -> str:
+    ctrl = data["e1_flush_control_and_dlc_hit_policy"]
+    rows = ctrl["rows"]
+    if len(rows) != 6:
+        raise ValueError(f"Expected 6 dlc flush control rows, found {len(rows)}")
+    by_case = {r["case"]: r for r in rows}
+    clean_nt = check_positive_finite(float(by_case["clean_flush_128m_nt"]["bw_med_gbs"]), "clean_flush_128m_nt")
+    if clean_nt >= 256.0:
+        raise ValueError(f"Clean-flushed 64 MiB NT read {clean_nt} GB/s must stay below 256.0 GB/s wire peak")
+    direct_nt = check_positive_finite(float(by_case["direct_hot16m_nt"]["bw_med_gbs"]), "direct_hot16m_nt")
+    if direct_nt <= 500.0:
+        raise ValueError(f"Direct MALL-resident NT read {direct_nt} GB/s must hit MALL (>500 GB/s)")
+    lines = [
+        "| Control case (median of 5 runs) | Read BW (GB/s) | Hot 16 MiB probe (GB/s) |",
+        "| --- | ---: | ---: |",
+    ]
+    for r in rows:
+        bw = check_positive_finite(float(r["bw_med_gbs"]), r["case"])
+        pr = "n/a" if r["probe_med_gbs"] is None else f"{float(r['probe_med_gbs']):.2f}"
+        lines.append(f"| {r['label']} | {bw:.2f} | {pr} |")
+    return "\n".join(lines)
+
+
 def all_tables() -> dict[str, str]:
     df = json.loads((RESULTS / "df_mall_direct_counters.json").read_text(encoding="utf-8"))
     mt = json.loads((RESULTS / "mall_bypass_and_gpu_tlb.json").read_text(encoding="utf-8"))
@@ -321,6 +344,7 @@ def all_tables() -> dict[str, str]:
         "mall_cliff": table_mall_cliff(df),
         "df_8pmc": table_df_8pmc(df),
         "mall_bypass": table_mall_bypass(mt),
+        "dlc_hit_control": table_dlc_hit_control(mt),
         "gpu_tiers": table_gpu_tiers(pmu),
         "allocators": table_allocators(mt),
         "lds": table_lds(lds),

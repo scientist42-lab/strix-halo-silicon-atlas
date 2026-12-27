@@ -1,8 +1,10 @@
 # strix-halo-silicon-atlas · AMD Strix Halo (`gfx1151`) measurements and PMUs
 
-For the scope and verification status of every claim see the
-[status table](docs/status.md). It separates exact hardware counter and ISA
-checks from single-machine timings and open questions.
+**Work in progress.** Measurements and probes are actively updated as follow-up
+controls and second-machine checks land. For the current scope and verification
+status of every claim see the [status table](docs/status.md), which separates
+exact hardware counter and ISA checks from single-machine timings and open
+questions.
 
 How does data actually move across AMD Strix Halo's shared memory hierarchy,
 and which hardware counters measure it accurately? This repository contains
@@ -31,7 +33,7 @@ GPU required), run the offline integrity check:
 python3 -I tools/check_project.py
 ```
 
-This checks relative file links across all tracked guides, rebuilds all nine
+This checks relative file links across all tracked guides, rebuilds all ten
 published measurement tables in [docs/findings.md](docs/findings.md) verbatim
 from `results/*.json`, verifies the 255-counter catalog against the raw audit,
 runs positive and negative unit tests in `tests/`, and checks GFM tables, SVGs,
@@ -46,7 +48,7 @@ To re-run the live-silicon probes on a Strix Halo host (ROCm 10.2 and
 | Question | Current answer | Evidence |
 | --- | --- | --- |
 | Can Linux `amd_df` measure the 32 MiB MALL directly? | Yes. Across 16 Coherent Slaves (`0x005+k*0x40`, `rr = 1.00`), `um=0x20` counts total reads and `um=0x08` counts LPDDR5X misses (`98.8%` hit up to 32 MiB; `68.7%` at 64 MiB; `0.5%` on non-temporal). Eight PMCs/pass also capture DRAM writes (`0x01F:0xFFF`) and per-master GPU `GCM` / CPU `CCM` traffic. | [Findings §1](docs/findings.md#1-can-linux-data-fabric-counters-measure-the-32-mib-mall-directly) · [JSON](results/df_mall_direct_counters.json) |
-| Which cache bit keeps streaming traffic out of MALL? | `dlc`, not `slc`. `hipcc` emits `slc dlc` for `__builtin_nontemporal_load` and `glc slc dlc` for `_store`, retaining 93% to 107% of a hot 16 MiB buffer. Cached writes drop the next read to 95.4 GB/s; a 128 MiB CPU stream evicts GPU MALL to 211.4 GB/s. | [Findings §2](docs/findings.md#2-which-cache-modifier-keeps-streaming-traffic-out-of-mall) · [JSON](results/mall_bypass_and_gpu_tlb.json) |
+| Which cache bit keeps streaming traffic out of MALL? | `dlc`, not `slc`. `hipcc` emits `slc dlc` for `__builtin_nontemporal_load` and `glc slc dlc` for `_store`. On `gfx1151`, `dlc` is hit-on-hit and no-allocate-on-miss: it hits already-resident MALL lines at 636.5 GB/s, refuses to allocate on misses, and retains 93% to 107% of a hot 16 MiB buffer. Cached writes drop the next read to 95.4 GB/s; a 128 MiB CPU stream evicts GPU MALL to 211.4 GB/s. | [Findings §2](docs/findings.md#2-which-cache-modifier-keeps-streaming-traffic-out-of-mall) · [JSON](results/mall_bypass_and_gpu_tlb.json) |
 | How large are the GPU TLBs, and does 2 MiB THP help `hipHostRegister`? | On `hipMalloc`, `UTCL1` covers 256 MiB (128 entries, 35..49 ns) and `UTCL2` covers 2 GiB (1024 entries, 71..87 ns; 149.3 ns at 4 GiB). Verified 2048 MiB THP cuts `hipHostRegister` `UTCL2` busy 24.7x (98.8% to 4.0%), cuts IOMMU misses 33x, and lifts coalesced scatter +26%, while a 57.5 ns gap vs. `hipMalloc` remains at 2 GiB chase. | [Findings §3](docs/findings.md#3-how-large-are-utcl1-and-utcl2-and-how-do-gtt-allocators-differ) · [JSON](results/mall_bypass_and_gpu_tlb.json) |
 | What do LDS bank conflicts cost across `b32`, `b64`, and `b128`? | `ds_read_b64` peaks at 8.258 TB/s, ahead of `b128` (7.471) and `b32` (4.380). Minimal stride padding (`+4`, `+8`, `+16 B`) drives conflicts to 0.0%. Read-only 16 KiB/WG microkernel. | [Findings §4](docs/findings.md#4-what-do-lds-bank-conflicts-cost-across-b32-b64-and-b128) · [JSON](results/lds_and_wmma_roofline.json) |
 | Where are the WMMA peaks, VGPR cliff, and small-GEMM crossover? | At 2.90 GHz (zero 15 s STAPM droop at 131 W, 75 C on this board), WMMA hits 91.8% to 95.1% of peak (109.0 TOPS IU4, 56.5 TFLOPS BF16) and stays flat through 176 VGPRs before spilling 228 B (-50.5%) at 192 VGPRs. For untiled INT8 GEMM, `WMMA-IU8` beats `SUDOT4` at `M = 8..32` and loses at `M = 2, 4` and untiled `M >= 64`. | [Findings §5](docs/findings.md#5-what-are-the-compute-peaks-vgpr-cliff-and-untiled-small-gemm-crossover) · [JSON](results/lds_and_wmma_roofline.json) |

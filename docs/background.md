@@ -49,8 +49,10 @@ encoding:
 - **`glc` (globally coherent):** bypasses the per-CU L0 vector cache (`TCP`).
 - **`slc` (system-level coherent):** sets streaming/bypass hints at the GPU L2
   level (`GL2C`).
-- **`dlc` (device-level coherent):** controls allocation in the device-level
-  fabric cache, which on Strix Halo is the 32 MiB MALL.
+- **`dlc` (device-level coherent):** sets a no-allocate-on-miss policy at the
+  device-level fabric cache (the 32 MiB MALL on Strix Halo). Loads with `dlc`
+  still hit lines that are already resident in MALL, but misses read from
+  LPDDR5X without allocating into or evicting MALL.
 
 On HIP (`hipcc` with ROCm 10.2 targeting `gfx1151`),
 `__builtin_nontemporal_load` compiles to `global_load_b128 ... slc dlc`, and

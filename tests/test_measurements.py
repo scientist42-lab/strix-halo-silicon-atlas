@@ -19,7 +19,7 @@ class MeasurementTests(unittest.TestCase):
     def test_published_tables_match_archived_json(self):
         note = meas.FINDINGS.read_text(encoding="utf-8")
         tables = meas.all_tables()
-        self.assertEqual(len(tables), 9)
+        self.assertEqual(len(tables), 10)
         for name, tbl in tables.items():
             self.assertEqual(
                 note.count("\n\n" + tbl + "\n\n"),
@@ -67,6 +67,15 @@ class MeasurementTests(unittest.TestCase):
 
     def test_gpu_metrics_v3_0_struct_is_264_bytes(self):
         self.assertEqual(struct.calcsize(meas.GPU_METRICS_V3_0_FMT), 264)
+
+    def test_dlc_flush_control_rejects_above_wire_ceiling(self):
+        mt = json.loads((ROOT / "results" / "mall_bypass_and_gpu_tlb.json").read_text(encoding="utf-8"))
+        broken = copy.deepcopy(mt)
+        for r in broken["e1_flush_control_and_dlc_hit_policy"]["rows"]:
+            if r["case"] == "clean_flush_128m_nt":
+                r["bw_med_gbs"] = 270.0
+        with self.assertRaisesRegex(ValueError, "256.0 GB/s"):
+            meas.table_dlc_hit_control(broken)
 
     def test_counter_catalog_matches_raw_audit(self):
         audit = json.loads((ROOT / "results" / "pmu_rocm102_audit.json").read_text(encoding="utf-8"))

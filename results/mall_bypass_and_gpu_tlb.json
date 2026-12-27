@@ -550,5 +550,52 @@
   "e2b_thp_smaps_verification": [
     "THP_CHECK mode=MADV_NOHUGEPAGE anon_huge_mb=0.0",
     "THP_CHECK mode=MADV_HUGEPAGE anon_huge_mb=2048.0"
-  ]
+  ],
+  "e1_flush_control_and_dlc_hit_policy": {
+    "note": "Control isolating why ARM2/5/7/8 interferer BW exceeded 256 GB/s in the initial 15-arm run: the original flush read d_int itself before priming 16 MiB d_hot, leaving ~16 MiB of d_int resident in the other half of the 32 MiB MALL. Because dlc on gfx1151 is hit-on-hit and no-allocate-on-miss, NT reads hit those leftover lines without self-evicting them.",
+    "rows": [
+      {
+        "case": "old_flush_dint_cached",
+        "label": "Flush with `d_int` -> 64 MiB cached read",
+        "bw_med_gbs": 232.35,
+        "probe_med_gbs": 209.62,
+        "runs_gbs": [236.18, 236.24, 222.7, 232.35, 231.48]
+      },
+      {
+        "case": "old_flush_dint_nt",
+        "label": "Flush with `d_int` -> 64 MiB NT (`slc dlc`) read",
+        "bw_med_gbs": 281.79,
+        "probe_med_gbs": 637.46,
+        "runs_gbs": [281.79, 277.09, 272.77, 282.79, 286.41]
+      },
+      {
+        "case": "clean_flush_128m_cached",
+        "label": "Flush with separate 128 MiB buffer -> 64 MiB cached read",
+        "bw_med_gbs": 234.95,
+        "probe_med_gbs": 214.11,
+        "runs_gbs": [235.12, 234.88, 235.25, 234.43, 234.95]
+      },
+      {
+        "case": "clean_flush_128m_nt",
+        "label": "Flush with separate 128 MiB buffer -> 64 MiB NT (`slc dlc`) read",
+        "bw_med_gbs": 235.61,
+        "probe_med_gbs": 636.49,
+        "runs_gbs": [234.89, 235.02, 236.51, 235.61, 235.74]
+      },
+      {
+        "case": "direct_hot16m_nt",
+        "label": "Direct read of MALL-resident 16 MiB buffer via NT (`slc dlc`)",
+        "bw_med_gbs": 636.51,
+        "probe_med_gbs": null,
+        "runs_gbs": [640.38, 633.6, 640.38, 636.51, 636.49]
+      },
+      {
+        "case": "direct_hot16m_cached",
+        "label": "Direct read of MALL-resident 16 MiB buffer via cached load",
+        "bw_med_gbs": 634.56,
+        "probe_med_gbs": null,
+        "runs_gbs": [638.43, 634.56, 625.11, 631.7, 640.38]
+      }
+    ]
+  }
 }

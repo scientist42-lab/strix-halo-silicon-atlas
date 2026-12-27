@@ -186,17 +186,22 @@ int main(int argc, char ** argv) {
     int reps = (argc > 2) ? atoi(argv[2]) : 5;
     const size_t hot_bytes = 16ULL * 1024 * 1024;
     const size_t int_bytes = 64ULL * 1024 * 1024;
+    const size_t flush_bytes = 128ULL * 1024 * 1024;
     const size_t n_hot = hot_bytes / sizeof(float4);
     const size_t n_int = int_bytes / sizeof(float4);
+    const size_t n_flush = flush_bytes / sizeof(float4);
 
     float4 * d_hot = nullptr;
     float4 * d_int = nullptr;
+    float4 * d_flush = nullptr;
     float  * d_out = nullptr;
     if (hipMalloc(&d_hot, hot_bytes) != hipSuccess) return 2;
     if (hipMalloc(&d_int, int_bytes) != hipSuccess) return 2;
+    if (hipMalloc(&d_flush, flush_bytes) != hipSuccess) return 2;
     if (hipMalloc(&d_out, 64) != hipSuccess) return 2;
     (void)hipMemset(d_hot, 0x3f, hot_bytes);
     (void)hipMemset(d_int, 0x3f, int_bytes);
+    (void)hipMemset(d_flush, 0x3f, flush_bytes);
     (void)hipDeviceSynchronize();
 
     std::vector<uint64_t> cpu_buf((128ULL * 1024 * 1024) / sizeof(uint64_t), 1ULL);
@@ -206,7 +211,7 @@ int main(int argc, char ** argv) {
     (void)hipEventCreate(&e2); (void)hipEventCreate(&e3);
 
     // Warmup GPU clocks
-    k_inter_read<0><<<320, 256>>>(d_int, d_out, n_int);
+    k_inter_read<0><<<320, 256>>>(d_flush, d_out, n_flush);
     (void)hipDeviceSynchronize();
 
     const char * names[] = {
@@ -229,8 +234,9 @@ int main(int argc, char ** argv) {
     const int n_arms = sizeof(names) / sizeof(names[0]);
 
     auto run_one = [&](int a) {
-        // 1) Flush MALL with cold read first so every arm starts identically, then prime 16 MiB d_hot into MALL
-        k_inter_read<0><<<320, 256>>>(d_int, d_out, n_int);
+        // 1) Flush MALL with a separate 128 MiB buffer (not d_int, so zero residual d_int lines stay in MALL),
+        //    then prime 16 MiB d_hot into MALL
+        k_inter_read<0><<<320, 256>>>(d_flush, d_out, n_flush);
         k_prime_hot<<<320, 256>>>(d_hot, d_out, n_hot);
         (void)hipDeviceSynchronize();
 
@@ -281,7 +287,7 @@ int main(int argc, char ** argv) {
 
     (void)hipEventDestroy(e0); (void)hipEventDestroy(e1);
     (void)hipEventDestroy(e2); (void)hipEventDestroy(e3);
-    (void)hipFree(d_hot); (void)hipFree(d_int); (void)hipFree(d_out);
+    (void)hipFree(d_hot); (void)hipFree(d_int); (void)hipFree(d_flush); (void)hipFree(d_out);
     return 0;
 }
 """
