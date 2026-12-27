@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Clean, 0%-multiplex, READY-synchronized proof of Strix Halo's direct hardware 32 MiB MALL counters in `amd_df`.
+"""0%-multiplex, READY-synchronized proof of Strix Halo's direct hardware 32 MiB MALL counters in `amd_df`.
 
-Counters (Family 1Ah Model 70h, 16 Coherent Slaves CS 0..15, base stride 0x40):
-  - `amd_df` ev = 0x005 + k*0x40, umask = 0x20 : Total CS 64B read beats (MALL Hit + MALL Miss)
-  - `amd_df` ev = 0x005 + k*0x40, umask = 0x08 : MALL Miss 64B read beats (TRUE LPDDR5X DRAM ONLY!)
-  - `amd_df` ev = 0x007 + k*0x40, umask = 0x02 : Total CS 64B read data beats (verifies exact parity with ev=0x05 um=0x20)
+Calibrated AMD Strix Halo (Family 1Ah Model 70h, DF 4.5, 8 simultaneous PMCs at rr=1.00):
+  - `amd_df` ev = 0x005 + k*0x40, umask = 0x20  : Pre-MALL Total CS 64B read beats (all masters, MALL + DRAM)
+  - `amd_df` ev = 0x005 + k*0x40, umask = 0x08  : Post-MALL LPDDR5X DRAM read misses ONLY (64B beats)
+  - `amd_df` ev = 0x01F + k*0x40, umask = 0xFFF : LPDDR5X DRAM writes (all masters, 64B beats)
+  - `amd_df` ev = 0x41F + k*0x40, umask = 0xFFE/0xFFF : Per-master GPU GCM0..7 (inst 16..23) Read / Write
+  - `amd_df` ev = 0x61E / 0x65E,  umask = 0xFFE/0xFFF : Per-master CPU CCD0 (CCM0) / CCD1 (CCM1) Read / Write
+  - Note: `ev = 0x007 + k*0x40, umask = 0x02` counts GPU-only pre-MALL reads (misses CPU reads).
 
-Measures numerator (um=0x08) and denominator (um=0x20) SIMULTANEOUSLY per CS pair (4 PMCs/pass -> guaranteed rr=1.000!)
-across 8M -> 16M -> 24M -> 32M -> 40M -> 48M -> 64M -> 128M (cached) + 16M_NT + 128M_NT!
+Measures numerator (um=0x08) and denominator (um=0x20) SIMULTANEOUSLY across 4 CS pairs per pass
+(8 PMCs/pass -> guaranteed rr=1.000 on DF 4.5!) from 8 MiB to 128 MiB cached plus non-temporal bypass.
 """
 from __future__ import annotations
 
@@ -164,21 +167,22 @@ def measure_point(exe: Path, mb: int, nt: int, label: str) -> dict[str, Any]:
             break
     time.sleep(0.08)
 
-    # Measure ALL 16 CS in 8 clean 4-PMC batches (2 CS x {um=0x20, um=0x08} simultaneously -> rr = 1.000!)
+    # Measure ALL 16 CS in 4 clean 8-PMC batches (4 CS x {um=0x20, um=0x08} simultaneously -> rr = 1.000 on DF 4.5!)
     rates_20: list[float] = []
     rates_08: list[float] = []
     min_rr = 1.0
-    for start in range(0, 16, 2):
+    for start in range(0, 16, 4):
         fds = {}
-        for k in (start, start + 1):
+        batch_ks = tuple(range(start, min(start + 4, 16)))
+        for k in batch_ks:
             fds[(k, 0x20)] = _open_df(df_type, 0x05 + k * 0x40, 0x20)
             fds[(k, 0x08)] = _open_df(df_type, 0x05 + k * 0x40, 0x08)
         t0 = time.monotonic()
         s0 = {key: _read_pmu(fd)[0] for key, fd in fds.items()}
-        time.sleep(0.14)
+        time.sleep(0.18)
         t1 = time.monotonic()
         dt = max(1e-6, t1 - t0)
-        for k in (start, start + 1):
+        for k in batch_ks:
             v20, rr20 = _read_pmu(fds[(k, 0x20)])
             v08, rr08 = _read_pmu(fds[(k, 0x08)])
             os.close(fds[(k, 0x20)])
@@ -242,12 +246,16 @@ def main() -> None:
                 flush=True,
             )
 
+        OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
         OUT_JSON.write_text(json.dumps({
             "kernel": os.uname().release,
             "formula": {
                 "cs_total_read_beats": "sum_{k=0..15} amd_df(event=0x005 + k*0x40, umask=0x20) * 64B",
                 "cs_dram_miss_beats": "sum_{k=0..15} amd_df(event=0x005 + k*0x40, umask=0x08) * 64B",
+                "cs_dram_write_beats": "sum_{k=0..15} amd_df(event=0x01F + k*0x40, umask=0xFFF) * 64B",
                 "mall_hit_rate": "1 - sum(um=0x08) / sum(um=0x20)",
+                "per_master_gpu_gcm": "event=0x41F + k*0x40 (k=0..7), umask=0xFFE (R) / 0xFFF (W)",
+                "per_master_cpu_ccm": "event=0x61E (CCD0) / 0x65E (CCD1), umask=0xFFE (R) / 0xFFF (W)",
             },
             "cliff_sweep": rows,
         }, indent=2))

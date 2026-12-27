@@ -12,11 +12,13 @@ Test environment: Linux `7.3.9-1-MANJARO` (`iommu=pt amdgpu.gttsize=126976 ttm.p
 
 On Strix Halo, the 32 MiB Memory-Attached Last-Level (MALL) cache is physically partitioned across the 16 Data Fabric Coherent Slaves (2 MiB slice per Coherent Slave, `CS 0..15`). Because GPU cache blocks (`GL2C`, `GCEA`) sit upstream of the Data Fabric, `GL2C_EA_RDREQ_DRAM` counts all transactions targeting unified DRAM address space regardless of whether they later hit or miss in MALL.
 
-Sweeping `amd_df` Coherent Slave events (`0x01..0x3F`) across MALL-resident and MALL-bypass workloads reveals a direct hardware MALL hit/miss counter pair at `event = 0x005 + k * 0x40` (`k = 0..15`, 64-byte beat granularity, zero multiplexing at 4 PMCs per pass):
+Sweeping `amd_df` Coherent Slave events (`0x01..0x3F`) across MALL-resident and MALL-bypass workloads reveals a direct hardware MALL hit/miss counter pair at `event = 0x005 + k * 0x40` (`k = 0..15`, 64-byte beat granularity, zero multiplexing up to 8 simultaneous PMCs per pass on DF 4.5):
 
-- `amd_df` `event = 0x005 + k * 0x40, umask = 0x20`: Total Coherent Slave read beats (MALL hits plus LPDDR5X misses).
-- `amd_df` `event = 0x005 + k * 0x40, umask = 0x08`: Coherent Slave LPDDR5X DRAM miss beats only.
+- `amd_df` `event = 0x005 + k * 0x40, umask = 0x20`: Pre-MALL total Coherent Slave read beats across all masters (MALL hits plus LPDDR5X misses).
+- `amd_df` `event = 0x005 + k * 0x40, umask = 0x08`: Post-MALL LPDDR5X DRAM read miss beats only.
+- `amd_df` `event = 0x01F + k * 0x40, umask = 0xFFF`: LPDDR5X DRAM write beats across all masters (`64 B/beat`; combines with `0x005:0x08` and `0x005:0x20` in one 8-PMC `rr = 1.00` pass).
 - Exact hardware MALL hit rate: `1 - sum(um=0x08) / sum(um=0x20)`.
+- For per-master isolation (GPU `GCM0..7` vs. Zen 5 `CCM0`/`CCM1`), see [`PMU_REFERENCE_ROCM102.md`](PMU_REFERENCE_ROCM102.md#41-complete-strix-halo-data-fabric-amd_df-df-45-event-map).
 
 | Working Set / Mode | Kernel BW (GB/s) | CS Total `um=0x20` (GB/s) | LPDDR5X Miss `um=0x08` (GB/s) | MALL Hit BW (GB/s) | MALL Hit Rate | Running Ratio |
 |---|---:|---:|---:|---:|---:|---:|
@@ -204,3 +206,15 @@ Applying the 13-block hardware counter suite and live ATT (`--att`) to `llama.cp
 4. **GPU TLB (`UTCL2`) and EA backpressure on 54 GB GTT weights + Live ATT ISA stalls:** `GRBM_UTCL2_BUSY` reaches `52.2%` globally on `tg16` (`65.8%` to `72.9%` in `mul_mat_vec_q`), `67.5%` on MTP (`83.8%` to `85.9%` in `mmvq`), and `93.9%` on MoE `quantize_mmq_q8_1` (`GCEA_SARB_STALLED/BUSY = 11.37`, `VMVS = 83.5%`). Live `--att` instruction traces on `mul_mat_vec_q<Q8_0>` show `96.6%` to `97.5%` stall latency with `98.8%` to `99.4%` concentrated on a single `s_waitcnt vmcnt(2)` instruction (`90.4%` on `s_waitcnt vmcnt(3)` for `MXFP4`).
 
 *Artifact:* `results/nemochonk_95b_forensics.json`.
+
+---
+
+## 7. Methodological Notes and Known v1 Measurement Caveats
+
+An internal audit of the v1 probes and raw JSON outputs identified five methodological caveats documented here for full transparency (corresponding probe fixes are already landed in `probes/` for subsequent re-runs):
+
+1. **`E2b` `mmap_2M_THP_reg_2G` (`results/mall_bypass_and_gpu_tlb.json`):** Although `/sys/kernel/mm/transparent_hugepage/enabled` was `[always]`, the v1 `mmap(nullptr, 2 GiB, ...)` call returned an unaligned base address and reported `anon_huge_mb = 0.0`. Thus v1 proved that `hipMalloc` obtains true `2 MiB` GPU PTEs (`75.5 ns`) while `hipHostMalloc` and unaligned `hipHostRegister` miss `UTCL2` at `2 GiB` (`142` to `159 ns`), but did not yet verify `hipHostRegister` over confirmed 2 MiB host hugepages. `probes/probe_mall_and_tlb.py` now aligns `mmap` to `2 MiB` and records `thp_verified`.
+2. **`E2b` `720 KiB` scatter-write (`6.9 GB/s`):** In v1 `k_strided_scatter_720k`, each thread of a wave32 writes `16 B` to a distinct `4 KiB` page, combining uncoalesced `16 B / 128 B` sector write amplification with `UTCL2` translation misses. `probes/probe_mall_and_tlb.py` now adds `k_coalesced_tlb_scatter` (`512 B` coalesced per wave32 per page) to isolate pure TLB translation overhead cleanly.
+3. **`E5b` `1 KiB` CPU warm time (`0.003 us`) and GPU multi-block reduction:** Under `g++ -O3 -ffast-math`, repeated calls to `static rmsnorm_dot_1t` on an invariant `1 KiB` buffer allow cross-iteration pipelining below serial `sqrt + div` latency (`4` to `256 KiB` match physical Zen 5 L1D/L2 bandwidth at `222` to `315 GB/s`), and v1 `k_rmsnorm_dot` emitted per-block partial sums for `>= 4 KiB`. `probes/probe_uma_and_gaps.py` now enforces a compiler barrier (`__attribute__((noinline))` + `asm volatile`), full `atomicAdd` reduction on GPU, and an additional cold-DRAM CPU arm.
+4. **`E4b` small-batch GEMM crossover (`M = 8`):** Measured with untiled global-memory kernels (`k_gemm_wmma_iu8` vs. `k_gemm_sdot4`); LDS-tiled `MMQ` or `rocBLAS` implementations may shift the exact crossover batch size.
+5. **Clock scaling in `3C` (`T6_128M_x2`):** Under `DPM=auto`, effective SCLK dropped to `1368 MHz` on `T6_128M_x2` (`2849 MHz` on `64M`, `2829 MHz` on `128M NT`). Normalizing `GL1C_GL2_REQ_READ_LATENCY / GL1C_REQ_MISS` by `eff_SCLK` removes clock distortion from nanosecond latency, while controlled bandwidth sweeps should pair `amd_df` with `gpu_metrics_v3_0` clocks and optional `DPM=high` checks.

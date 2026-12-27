@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase P1: Live-Silicon Strix Halo (gfx1151) MALL Cache-Policy & GPU TLB (UTCL1/UTCL2) Probes.
+"""Live-Silicon Strix Halo (gfx1151) MALL Cache-Policy & GPU TLB (UTCL1/UTCL2) Probes.
 
 E1: Selective 32 MiB MALL Bypass, NT-Stores, GFX11 ISA cache flags (glc/slc/dlc), & CPU<->GPU MALL Sharing.
     - Primes 16 MiB hot buffer into 32 MiB MALL, runs 64 MiB interferer (11 arms + 16T CPU stream),
@@ -332,15 +332,26 @@ __global__ void k_stream_2g(const float4 * __restrict__ src, float * __restrict_
     if (tid == 0) out[0] = acc;
 }
 
-// Strided scatter-write mimicking MoE quantize_mmq_q8_1 (720 KiB row stride across 2 GiB buffer!)
-// Each block writes 64 float4s into scattered pages across VA range -> stresses UTCL2 heavily!
+// Strided uncoalesced scatter-write (each thread writes 16 B to a distinct 4 KiB page -> mixes 8x write-amp + UTCL2 misses)
 __global__ void k_strided_scatter_720k(float4 * __restrict__ dst, size_t n_pages_4k) {
-    // 1024 blocks x 256 threads; each thread writes across 64 strided slots (720 KiB = 180 * 4 KiB pages apart)
     size_t tid = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
     float4 v = make_float4(1.0f, 2.0f, 3.0f, 4.0f);
     for (int s = 0; s < 32; ++s) {
         size_t page = ((tid * 7ULL + (size_t)s * 180ULL) % n_pages_4k);
         size_t idx = page * 256ULL + (threadIdx.x & 255); // 256 float4 = 4 KiB
+        dst[idx] = v;
+    }
+}
+
+// Pure coalesced TLB scatter-write: each wave32 writes 32 contiguous float4s (512 B = 4 full cachelines)
+// inside ONE 4 KiB page before jumping 720 KiB (180 pages) -> isolates UTCL2 translation overhead without sector waste.
+__global__ void k_coalesced_tlb_scatter(float4 * __restrict__ dst, size_t n_pages_4k) {
+    size_t wave_gid = ((size_t)blockIdx.x * blockDim.x + threadIdx.x) >> 5;
+    size_t lane = threadIdx.x & 31;
+    float4 v = make_float4(1.0f, 2.0f, 3.0f, 4.0f);
+    for (int s = 0; s < 32; ++s) {
+        size_t page = ((wave_gid * 7ULL + (size_t)s * 180ULL) % n_pages_4k);
+        size_t idx = page * 256ULL + lane;
         dst[idx] = v;
     }
 }
@@ -481,8 +492,17 @@ int main(int argc, char ** argv) {
                 std::memset(ptr, 0x3f, sz);
                 huge_kb = check_anon_hugepages_kb(ptr);
             } else {
-                ptr = mmap(nullptr, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-                if (ptr == MAP_FAILED) { std::printf("ERR mmap %d\n", a); continue; }
+                // Guarantee 2 MiB virtual alignment for THP promotion by over-mapping and trimming head/tail
+                const size_t align2m = 2ULL * 1024 * 1024;
+                void * raw = mmap(nullptr, sz + align2m, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+                if (raw == MAP_FAILED) { std::printf("ERR mmap %d\n", a); continue; }
+                uintptr_t raw_addr = reinterpret_cast<uintptr_t>(raw);
+                uintptr_t aligned = (raw_addr + align2m - 1) & ~(align2m - 1);
+                size_t head = aligned - raw_addr;
+                size_t tail = (raw_addr + sz + align2m) - (aligned + sz);
+                if (head > 0) munmap(raw, head);
+                if (tail > 0) munmap(reinterpret_cast<void *>(aligned + sz), tail);
+                ptr = reinterpret_cast<void *>(aligned);
                 madvise(ptr, sz, (a == 2) ? MADV_NOHUGEPAGE : MADV_HUGEPAGE);
                 // Fault all pages in!
                 volatile char * cp = (volatile char *)ptr;
@@ -496,8 +516,8 @@ int main(int argc, char ** argv) {
             }
             (void)hipDeviceSynchronize();
 
-            // 1) 40-CU streaming read of full 2 GiB (median of 3)
-            double stream_gbs = 0.0;
+            // 1) 40-CU streaming read of full 2 GiB (true median of 3)
+            double s_gbs[3] = {0.0, 0.0, 0.0};
             for (int r = 0; r < 3; ++r) {
                 (void)hipEventRecord(e0);
                 k_stream_2g<<<320, 256>>>((const float4 *)ptr, d_fout, n4);
@@ -505,11 +525,12 @@ int main(int argc, char ** argv) {
                 (void)hipEventSynchronize(e1);
                 float ms = 0.0f;
                 (void)hipEventElapsedTime(&ms, e0, e1);
-                double gbs = (double)sz / (ms * 1e6);
-                if (r == 2) stream_gbs = gbs;
+                s_gbs[r] = (double)sz / (ms * 1e6);
             }
+            std::sort(s_gbs, s_gbs + 3);
+            double stream_gbs = s_gbs[1];
 
-            // 2) Strided 720 KiB scatter-write (MoE quantize_mmq_q8_1 pattern!)
+            // 2a) Uncoalesced 720 KiB scatter-write (mixes sector waste + UTCL2)
             float scat_ms = 0.0f;
             for (int r = 0; r < 2; ++r) {
                 (void)hipEventRecord(e0);
@@ -520,6 +541,17 @@ int main(int argc, char ** argv) {
             }
             // Total bytes written = 1024 * 256 * 32 * 16 B = 134,217,728 B (128 MiB)
             double scat_gbs = (134217728.0) / (scat_ms * 1e6);
+
+            // 2b) Coalesced 512 B/wave TLB scatter-write (isolates UTCL2 without 16B/128B write-amp)
+            float coal_ms = 0.0f;
+            for (int r = 0; r < 2; ++r) {
+                (void)hipEventRecord(e0);
+                k_coalesced_tlb_scatter<<<1024, 256>>>((float4 *)ptr, n_pages_4k);
+                (void)hipEventRecord(e1);
+                (void)hipEventSynchronize(e1);
+                (void)hipEventElapsedTime(&coal_ms, e0, e1);
+            }
+            double coal_gbs = (134217728.0) / (coal_ms * 1e6);
 
             // 3) 512 MiB 64 KiB-stride chase + 2 GiB 2 MiB-stride chase
             (void)hipMemcpy(d_links, links_64k.data(), links_64k.size() * sizeof(uint64_t), hipMemcpyHostToDevice);
@@ -538,8 +570,8 @@ int main(int argc, char ** argv) {
             (void)hipMemcpy(h2, d_out, 16, hipMemcpyDeviceToHost);
             double lat_2g_2m = ((double)h2[1] * ns_per_tick) / 65536.0;
 
-            std::printf("E2B %d %s anon_huge_mb=%.1f stream_2g_gbs=%.2f scatter_720k_gbs=%.2f scatter_ms=%.3f lat_512m_64k_ns=%.2f lat_2g_2m_ns=%.2f\n",
-                        a, anames[a], huge_kb / 1024.0, stream_gbs, scat_gbs, scat_ms, lat_512m_64k, lat_2g_2m);
+            std::printf("E2B %d %s anon_huge_mb=%.1f stream_2g_gbs=%.2f scatter_720k_gbs=%.2f scatter_ms=%.3f coal_scatter_gbs=%.2f lat_512m_64k_ns=%.2f lat_2g_2m_ns=%.2f\n",
+                        a, anames[a], huge_kb / 1024.0, stream_gbs, scat_gbs, scat_ms, coal_gbs, lat_512m_64k, lat_2g_2m);
 
             if (a == 0) (void)hipFree(ptr);
             else if (a == 1) (void)hipHostFree(ptr);
@@ -617,28 +649,23 @@ def main() -> None:
         assert cp.returncode == 0, f"E1 hipcc failed:\n{cp.stderr}"
         print("[BUILD] E1 MALL probe OK", flush=True)
 
-        # Inspect compiled GFX1151 ISA for __builtin_nontemporal_load / store!
-        obj = subprocess.run([OBJDUMP, "-d", "--disassemble-symbols=_Z12k_inter_readILi1EEvPK15HIP_vector_typeIfLj4EEPfm,_Z13k_inter_writeILi1EEvP15HIP_vector_typeIfLj4EEm", str(e1_bin)], capture_output=True, text=True)
-        # Fallback: extract global_load / global_store lines from objdump --offload or roc-obj-ls
-        isa_lines = [ln.strip() for ln in obj.stdout.splitlines() if "global_load" in ln or "global_store" in ln or "k_inter_" in ln]
-        if not isa_lines:
-            # Extract device code object via clang-offload-bundler or hipcc --genco
-            co = Path(bdir) / "e1.co"
-            subprocess.run([HIPCC, "-O3", "--genco", "--offload-arch=gfx1151", str(e1_src), "-o", str(co)], capture_output=True, text=True, timeout=60)
-            if co.exists():
-                od = subprocess.run([OBJDUMP, "-d", str(co)], capture_output=True, text=True)
-                cur_fn = ""
-                by_fn: dict[str, list[str]] = defaultdict(list)
-                for ln in od.stdout.splitlines():
-                    if ln.endswith(">:") and ("k_inter_read" in ln or "k_inter_write" in ln):
-                        cur_fn = ln.strip()
-                    elif cur_fn and ("global_load" in ln or "global_store" in ln):
-                        by_fn[cur_fn].append(ln.strip())
-                report["e1_compiled_isa"] = dict(by_fn)
-                print("\n=== E1 Compiled GFX1151 ISA (NT builtins vs ISA modifiers) ===", flush=True)
-                for fn, ls in sorted(by_fn.items()):
-                    if "ILi0E" in fn or "ILi1E" in fn or "ILi3E" in fn:
-                        print(f"  {fn[:70]} -> {ls[:2]}", flush=True)
+        # Inspect compiled GFX1151 device ISA directly via --genco + llvm-objdump
+        co = Path(bdir) / "e1.co"
+        subprocess.run([HIPCC, "-O3", "--genco", "--offload-arch=gfx1151", str(e1_src), "-o", str(co)], capture_output=True, text=True, timeout=60)
+        if co.exists():
+            od = subprocess.run([OBJDUMP, "-d", str(co)], capture_output=True, text=True)
+            cur_fn = ""
+            by_fn: dict[str, list[str]] = defaultdict(list)
+            for ln in od.stdout.splitlines():
+                if ln.endswith(">:") and ("k_inter_read" in ln or "k_inter_write" in ln):
+                    cur_fn = ln.strip()
+                elif cur_fn and ("global_load" in ln or "global_store" in ln):
+                    by_fn[cur_fn].append(ln.strip())
+            report["e1_compiled_isa"] = dict(by_fn)
+            print("\n=== E1 Compiled GFX1151 ISA (NT builtins vs ISA modifiers) ===", flush=True)
+            for fn, ls in sorted(by_fn.items()):
+                if "ILi0E" in fn or "ILi1E" in fn or "ILi3E" in fn:
+                    print(f"  {fn[:70]} -> {ls[:2]}", flush=True)
 
         # Run E1 bare timing (N=5 per arm, all 15 arms)
         print("\n=== E1: 32 MiB MALL Retention & Bypass Sweep (16 MiB Hot + 64 MiB Interferer, N=5) ===", flush=True)
@@ -753,19 +780,22 @@ def main() -> None:
 
             for ln in p2b.stdout.splitlines():
                 m = re.match(
-                    r"E2B\s+(\d+)\s+(\S+)\s+anon_huge_mb=([0-9.]+)\s+stream_2g_gbs=([0-9.]+)\s+scatter_720k_gbs=([0-9.]+)\s+scatter_ms=([0-9.]+)\s+lat_512m_64k_ns=([0-9.]+)\s+lat_2g_2m_ns=([0-9.]+)",
+                    r"E2B\s+(\d+)\s+(\S+)\s+anon_huge_mb=([0-9.]+)\s+stream_2g_gbs=([0-9.]+)\s+scatter_720k_gbs=([0-9.]+)\s+scatter_ms=([0-9.]+)\s+coal_scatter_gbs=([0-9.]+)\s+lat_512m_64k_ns=([0-9.]+)\s+lat_2g_2m_ns=([0-9.]+)",
                     ln,
                 )
                 if m:
+                    huge_mb = float(m.group(3))
                     row = {
                         "alloc_id": int(m.group(1)),
                         "name": m.group(2),
-                        "anon_huge_mb": float(m.group(3)),
+                        "anon_huge_mb": huge_mb,
+                        "thp_verified": huge_mb >= 1800.0,
                         "stream_2g_gbs": float(m.group(4)),
                         "scatter_720k_gbs": float(m.group(5)),
                         "scatter_ms": float(m.group(6)),
-                        "lat_512m_64k_ns": float(m.group(7)),
-                        "lat_2g_2m_ns": float(m.group(8)),
+                        "coalesced_scatter_gbs": float(m.group(7)),
+                        "lat_512m_64k_ns": float(m.group(8)),
+                        "lat_2g_2m_ns": float(m.group(9)),
                         "stream_utcl2_pct": round(s_utcl2, 1) if s_utcl2 is not None else None,
                         "scatter_utcl2_pct": round(sc_utcl2, 1) if sc_utcl2 is not None else None,
                         "iommu_delta": iom_delta,
@@ -773,12 +803,13 @@ def main() -> None:
                     e2b_rows.append(row)
                     print(
                         f"  {row['name']:20s} | THP={row['anon_huge_mb']:6.1f}M | Stream={row['stream_2g_gbs']:6.1f} GB/s (UTCL2={row['stream_utcl2_pct']}%) | "
-                        f"Scat720K={row['scatter_720k_gbs']:6.1f} GB/s (UTCL2={row['scatter_utcl2_pct']}%) | "
+                        f"Uncoal={row['scatter_720k_gbs']:5.1f} / Coal={row['coalesced_scatter_gbs']:5.1f} GB/s | "
                         f"Chase512M={row['lat_512m_64k_ns']:6.1f}ns | Chase2G={row['lat_2g_2m_ns']:6.1f}ns | IOMMU_mis={iom_delta.get('pte_mis',0)}",
                         flush=True,
                     )
         report["e2b_allocators"] = e2b_rows
 
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(report, indent=2))
     print(f"\n[SAVED] {OUT_JSON}", flush=True)
 

@@ -2,6 +2,7 @@
 """Repository integrity, GFM table, prose hygiene, and artifact verifier for strix-halo-silicon-atlas."""
 from __future__ import annotations
 
+import ast
 import json
 import re
 import sys
@@ -134,6 +135,26 @@ def check_svgs() -> list[str]:
     return errs
 
 
+def check_python_scripts() -> list[str]:
+    errs: list[str] = []
+    py_files = sorted(list((ROOT / "probes").glob("*.py")) + list((ROOT / "scripts").glob("*.py")))
+    for py in py_files:
+        txt = py.read_text(encoding="utf-8")
+        try:
+            ast.parse(txt, filename=str(py))
+        except SyntaxError as e:
+            errs.append(f"{py.relative_to(ROOT)}: Python syntax error: {e}")
+        if HOME_PATH_RE.search(txt):
+            errs.append(f"{py.relative_to(ROOT)}: contains local /home/<user>/ path")
+        if py.parent.name == "probes":
+            for priv in ("Phase P1", "Phase P2", "Phase P3", "Phase P4", "Step 3 Comprehensive"):
+                if priv in txt:
+                    errs.append(f"{py.relative_to(ROOT)}: contains internal sprint string '{priv}'")
+            if "OUT_JSON.parent.mkdir" not in txt:
+                errs.append(f"{py.relative_to(ROOT)}: missing OUT_JSON.parent.mkdir(parents=True, exist_ok=True)")
+    return errs
+
+
 def main() -> int:
     errors: list[str] = []
     md_files = sorted(list(ROOT.glob("*.md")) + list((ROOT / "docs").glob("*.md")))
@@ -142,6 +163,7 @@ def main() -> int:
         errors.extend(check_prose_hygiene(md))
     errors.extend(check_json_artifacts())
     errors.extend(check_svgs())
+    errors.extend(check_python_scripts())
     if errors:
         print("VERIFY FAILED:")
         for e in errors:
@@ -149,7 +171,8 @@ def main() -> int:
         return 1
     n_json = len(list((ROOT / "results").glob("*.json")))
     n_svg = len(list((ROOT / "assets").glob("*.svg")))
-    print(f"VERIFY OK: {len(md_files)} markdown docs, {n_json} JSON artifacts, and {n_svg} SVGs passed all checks.")
+    n_py = len(list((ROOT / "probes").glob("*.py"))) + len(list((ROOT / "scripts").glob("*.py")))
+    print(f"VERIFY OK: {len(md_files)} markdown docs, {n_json} JSON artifacts, {n_svg} SVGs, and {n_py} Python scripts passed all checks.")
     return 0
 
 

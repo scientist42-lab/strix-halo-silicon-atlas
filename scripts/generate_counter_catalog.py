@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generate complete 255-counter ROCm 10.2 gfx1151 reference (Markdown + JSON) deterministically."""
+"""Generate complete 255-counter + 24 derived-metric ROCm 10.2 gfx1151 reference (Markdown + JSON) deterministically."""
 from __future__ import annotations
 
 import json
-import re
+from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -50,13 +50,80 @@ CALIBRATED_NOTES: dict[str, tuple[str, str]] = {
     "GCEA_ALWAYS_COUNT": ("Calibrated on gfx1151", "Free-running GCEA clock tick counter."),
     "SQ_WAVE_CYCLES": ("Unit corrected (gfx1151)", "Active wave cycles in 1-cycle units (not legacy gfx9 quad-cycles). Used by MeanOccupancyPerCU."),
     "SQ_WAIT_ANY": ("Unit corrected (gfx1151)", "Wavefront stall cycles for any reason in 1-cycle units (99.7% of SQ_WAVE_CYCLES on DRAM stream)."),
-    "SQ_WAIT_INST_LDS": ("Unit corrected (gfx1151)", "Wavefront cycles waiting on LDS instructions in 1-cycle units (48.3% to 65.8% on pure LDS kernels)."),
+    "SQ_WAIT_INST_LDS": ("Unit corrected (gfx1151)", "Wavefront cycles waiting on LDS instructions in 1-cycle units (48.3% to 65.8% on pure LDS kernels; ALUStalledByLDS 400x factor is wrong)."),
     "SQ_INSTS_DUAL_VALU_WAVE32": ("Calibrated on gfx1151", "Dual-issue VOPD Wave32 VALU instructions (reaches 100.0% on dual FP32 FMA microkernel)."),
     "SQC_LDS_BANK_CONFLICT": ("Calibrated on gfx1151", "LDS bank-conflict stall cycles (0.0% with +4B/+8B/+16B stride padding; 2.00B cycles in 95B LLM prefill)."),
     "GL1C_GL2_REQ_READ_LATENCY": ("Calibrated on gfx1151", "Cumulative read latency cycles from GL1C to GL2C; divide by GL1C_REQ_MISS and eff_SCLK for ns latency."),
     "GL1C_GL2_REQ_WRITE_LATENCY": ("Calibrated on gfx1151", "Cumulative write latency cycles from GL1C to GL2C."),
     "GL1C_STALL_GL2_GL1": ("Calibrated on gfx1151", "Backpressure stall cycles from GL2C into GL1C."),
     "GL1C_ARB_RET_LEVEL": ("Calibrated on gfx1151", "GL1C return-arbiter occupancy accumulator."),
+    "SQ_INSTS_VALU_DP": ("Calibrated on gfx1151", "Double-precision (FP64) VALU instructions issued (verified live: 135,168 on FP64 FMA excitation)."),
+    "GL2C_ATOMIC": ("Calibrated on gfx1151", "Global atomic operations handled by GL2C (verified live: 4,096 on atomicAdd excitation)."),
+    "SPI_BUSY": ("Calibrated on gfx1151", "Shader Processor Input active cycles (only live SPI counter on ROCm 10.2 gfx1151)."),
+}
+
+# Transparently tagged AMD-naming inferences for the remaining blank-YAML counters
+INFERRED_BLANK_NOTES: dict[str, str] = {
+    "SQ_INSTS_FLAT_LOAD": "FLAT/GLOBAL load instructions issued by the sequencer.",
+    "SQ_INSTS_FLAT_STORE": "FLAT/GLOBAL store instructions issued by the sequencer.",
+    "SQ_INSTS_INTERNAL": "Internal sequencer-generated instructions (non-ISA micro-ops).",
+    "SQ_INSTS_LDS_DIRECT_LOAD": "Direct-to-LDS load instructions bypassing VGPRs (zero on standard compute kernels).",
+    "SQ_INSTS_LDS_PARAM_LOAD": "Graphics interpolation parameter loads into LDS (zero on compute workloads).",
+    "SQ_INSTS_TEX": "Texture / VMEM image instructions issued by the sequencer.",
+    "SQ_INSTS_WAVE32_LDS_PARAM_LOAD": "Wave32 graphics interpolation parameter loads into LDS (zero on compute).",
+    "SQ_INST_CYCLES_LDS": "Active execution cycles for LDS instructions in the sequencer.",
+    "SQ_WAIT_BARRIER": "Wavefront stall cycles waiting at s_barrier synchronization points (1-cycle units).",
+    "SQ_WAIT_CNT_ANY": "Wavefront stall cycles waiting on any s_waitcnt dependency (VMEM, LDS, or SMEM).",
+    "SQ_WAIT_IFETCH": "Wavefront stall cycles waiting on instruction cache fetch / decode.",
+    "TCP_DATA_FIFO_STALL": "Per-CU L0 vector cache (TCP) stall cycles due to full data FIFO.",
+    "TCP_GL1_REQ_READ": "Read requests forwarded from per-CU L0 (TCP) to per-SA L1 (GL1C).",
+    "TCP_GL1_REQ_READ_128B": "128-byte read requests forwarded from TCP to GL1C.",
+    "TCP_GL1_REQ_WRITE": "Write requests forwarded from per-CU L0 (TCP) to per-SA L1 (GL1C).",
+    "TCP_GL1_TCP_BACK_PRESSURE": "Backpressure stall cycles from GL1C pushing back on TCP.",
+    "TCP_REQ_READ": "Total read requests arriving at per-CU L0 vector cache (TCP).",
+    "TCP_REQ_WRITE": "Total write requests arriving at per-CU L0 vector cache (TCP).",
+    "TCP_TCP_TA_REQ_STALL": "TCP request stall cycles pushing back on Texture Addressing (TA).",
+    "GL1C_BUSY": "Active clock cycles in per-SA L1 cache (GL1C).",
+    "GL1C_CYCLE": "Total clock cycles elapsed in GL1C (denominator for GL1C_BUSY).",
+    "GL1C_GL2_REQ_READ": "Read requests forwarded from GL1C to global L2 (GL2C).",
+    "GL1C_GL2_REQ_READ_128B": "128-byte read requests from GL1C to GL2C.",
+    "GL1C_GL2_REQ_READ_32B": "32-byte read requests from GL1C to GL2C (zero on aligned 128B streaming).",
+    "GL1C_GL2_REQ_READ_64B": "64-byte read requests from GL1C to GL2C (zero on aligned 128B streaming).",
+    "GL1C_GL2_REQ_WRITE": "Write requests forwarded from GL1C to GL2C.",
+    "GL1C_GL2_REQ_WRITE_32B": "32-byte write requests from GL1C to GL2C (zero on aligned 64B/128B stores).",
+    "GL1C_GL2_REQ_WRITE_64B": "64-byte write requests from GL1C to GL2C.",
+    "GL1C_REQ": "Total lookup requests arriving at per-SA L1 cache (GL1C).",
+    "GL1C_REQ_MISS": "Cache misses in per-SA L1 cache (GL1C); denominator for GL1C_GL2_REQ_READ_LATENCY.",
+    "GL1C_REQ_READ": "Read lookup requests arriving at GL1C.",
+    "GL1C_REQ_WRITE": "Write lookup requests arriving at GL1C.",
+    "GL1C_STALL_LFIFO_FULL": "GL1C stall cycles due to full latency FIFO (zero on tested workloads).",
+    "GL1C_STARVE": "GL1C cycles starved waiting for incoming requests from TCP.",
+    "GL2C_COMPRESSED_READ_96_REQ": "96-byte compressed graphics read requests in GL2C (zero on compute).",
+    "GL2C_READ": "Total read requests handled by global L2 cache (GL2C).",
+    "GL2C_READ_128_REQ": "128-byte read requests handled by GL2C.",
+    "GL2C_READ_32_REQ": "32-byte read requests handled by GL2C (zero on aligned 128B streaming).",
+    "GL2C_READ_64_REQ": "64-byte read requests handled by GL2C.",
+    "GL2C_REQ": "Total lookup requests (read + write + atomic) arriving at GL2C.",
+    "GL2C_WRITE": "Total write requests handled by GL2C.",
+    "GCEA_RDRAM_CHAINED_REQ_PER_CLIGRP": "Chained DRAM read requests per GCEA client group.",
+    "GCEA_RDRAM_NUM_BANKS_VLD": "Valid DRAM read bank/channel slots per cycle in GCEA.",
+    "GCEA_RDRAM_REQ_PER_CLIGRP": "DRAM read requests issued per GCEA client group.",
+    "GCEA_SARB_DRAM_REQ_PER_VC": "System Arbiter DRAM requests per virtual channel.",
+    "GCEA_SARB_REQ_PER_VC": "Total System Arbiter requests per virtual channel.",
+    "GCEA_WDRAM_CHAINED_REQ_PER_CLIGRP": "Chained DRAM write requests per GCEA client group (live on 64 MiB store).",
+    "GCEA_WDRAM_NUM_BANKS_VLD": "Valid DRAM write bank/channel slots per cycle in GCEA (live on 64 MiB store).",
+    "GCEA_WDRAM_REQ_PER_CLIGRP": "DRAM write requests issued per GCEA client group (live on 64 MiB store).",
+    "CPC_GCRIU_BUSY": "Compute Command Processor Graphics Cache Rinse Interface Unit busy cycles.",
+    "CPC_GUS_READ_REQUEST_SENT": "CPC GUS read requests sent (zero on tested compute workloads).",
+    "CPC_GUS_WRITE_REQUEST_SENT": "CPC GUS write requests sent (zero on tested compute workloads).",
+    "CPC_ME1_STALL_ON_DATA_FROM_ROQ": "CPC Micro-Engine 1 stall cycles waiting on Read-Order Queue data.",
+    "CPC_ME1_STALL_WAIT_ON_MEM_READ": "CPC ME1 stall cycles waiting on memory read completion.",
+    "CPC_ME1_STALL_WAIT_ON_MEM_WRITE": "CPC ME1 stall cycles waiting on memory write completion.",
+    "CPC_ME1_STALL_WAIT_ON_RCIU_READY": "CPC ME1 stall cycles waiting on Register Command Interface Unit ready.",
+    "CPC_MEC_INSTR_CACHE_HIT": "CPC Micro-Engine Compute firmware instruction cache hits.",
+    "CPC_MEC_INSTR_CACHE_MISS": "CPC Micro-Engine Compute firmware instruction cache misses.",
+    "CPC_TCIU_READ_REQUEST_SENT": "CPC Texture Cache Interface Unit read requests sent.",
+    "CPC_TCIU_WRITE_REQUEST_SENT": "CPC Texture Cache Interface Unit write requests sent.",
 }
 
 SPECIAL_LIVE_OVERRIDES = {
@@ -73,6 +140,80 @@ SPECIAL_LIVE_OVERRIDES = {
     "GCEA_WDRAM_CHAINED_REQ_PER_CLIGRP",
 }
 
+ZERO_GRAPHICS_RT_GDS = {
+    "GRBM_GDS_BUSY",
+    "SQ_INSTS_GDS",
+    "SQ_INSTS_EXP",
+    "SQ_INSTS_EXP_GDS",
+    "SQ_INSTS_TEX_LOAD",
+    "SQ_INSTS_LDS_PARAM_LOAD",
+    "SQ_INSTS_WAVE32_LDS_PARAM_LOAD",
+    "GL2C_COMPRESSED_READ_96_REQ",
+    "TD_RAY_TRACING_BVH4_BUSY",
+    "TD_SAMPLER_LERP_BUSY",
+    "TD_SAMPLER_OUT_BUSY",
+}
+
+ZERO_WAVE64_CWSR = {
+    "SQ_WAVE64_INSTS",
+    "SQ_WAVES_EQ_64",
+    "SQ_WAVES_SAVED",
+    "SQ_WAVES_RESTORED",
+    "SQG_WAVES_SAVED",
+    "SQG_WAVES_RESTORED",
+}
+
+DERIVED_AUDIT_NOTES: dict[str, tuple[str, str]] = {
+    "ALUStalledByLDS": (
+        "BROKEN (4x + denom)",
+        "Uses legacy 400* quad-cycle factor on 1-cycle SQ_WAIT_INST_LDS and divides by SQ_WAVES * GRBM_GUI_ACTIVE instead of SQ_WAVE_CYCLES. Use 100 * SQ_WAIT_INST_LDS / SQ_WAVE_CYCLES.",
+    ),
+    "LdsLatency": (
+        "ALWAYS ZERO",
+        "Depends on SQ_INST_LEVEL_LDS which returns 0 on gfx1151 even during pure LDS benchmarks.",
+    ),
+    "GDSInsts": (
+        "ALWAYS ZERO",
+        "Global Data Share (GDS) was removed on RDNA 3 / 3.5 (SQ_INSTS_GDS = 0).",
+    ),
+    "SIMD_UTILIZATION": (
+        "CHECK SCALING",
+        "Divides SQ_BUSY_CYCLES by (SIMD_NUM / 4 = 20); prefer WGPUtilization = 100 * SQG_BUSY_CYCLES / SQG_CYCLES.",
+    ),
+    "FETCH_SIZE": (
+        "VERIFIED EXACT",
+        "ROCm #2352 fixed in ROCm 10.2: GL2C_EA_RDREQ_128B * 128 / 1024 matches 64/128/256 MiB to 100.00% (counts upstream of 32 MiB MALL).",
+    ),
+    "WRITE_SIZE": (
+        "VERIFIED EXACT",
+        "Matches exact 64.000 MiB (1,024,000 * 64 B) on 64 MiB store calibration.",
+    ),
+    "MeanOccupancyPerCU": (
+        "VERIFIED EXACT",
+        "Uses 1-cycle SQ_WAVE_CYCLES / GRBM_GUI_ACTIVE / 40 without legacy 4x scaling; reaches 31.7 waves/CU on WMMA peak.",
+    ),
+    "OccupancyPercent": (
+        "VERIFIED EXACT",
+        "Normalizes MeanOccupancyPerCU against 32 wave32/CU hardware ceiling (98.9% at 31.7 waves/CU).",
+    ),
+    "L2CacheHit": ("VERIFIED LIVE", "100 * GL2C_HIT / (GL2C_HIT + GL2C_MISS); drops from 95.9% at 2 MiB to 0.01% at 8 MiB."),
+    "LDSBankConflict": ("VERIFIED LIVE", "100 * SQC_LDS_BANK_CONFLICT / SQC_LDS_IDX_ACTIVE; 0.0% clean/padded, 49.9% 2-way, 74.9% 4-way, 96.9% 32-way."),
+    "GPUBusy": ("VERIFIED LIVE", "100 * GRBM_GUI_ACTIVE / GRBM_COUNT."),
+    "GPU_UTIL": ("VERIFIED LIVE", "Alias of GPUBusy."),
+    "WGPUtilization": ("VERIFIED LIVE", "100 * SQG_BUSY_CYCLES / SQG_CYCLES across all 20 WGPs."),
+    "MemUnitBusy": ("VERIFIED LIVE", "100 * TA_TA_BUSY / GRBM_GUI_ACTIVE."),
+    "WriteUnitStalled": ("VERIFIED LIVE", "100 * GL2C_WRREQ_STALL_max / GRBM_GUI_ACTIVE."),
+    "MeanOccupancyPerActiveCU": ("VERIFIED LIVE", "SQ_WAVE_CYCLES / SQ_BUSY_CYCLES."),
+    "VALUInsts": ("VERIFIED LIVE", "SQ_INSTS_VALU / SQ_WAVES."),
+    "SALUInsts": ("VERIFIED LIVE", "SQ_INSTS_SALU / SQ_WAVES."),
+    "SFetchInsts": ("VERIFIED LIVE", "SQ_INSTS_SMEM / SQ_WAVES."),
+    "Wavefronts": ("VERIFIED LIVE", "Total wave32 wavefronts launched (reduce(SQ_WAVES, sum))."),
+    "CU_NUM": ("HW CONSTANT", "40 CUs on Radeon 8060S (gfx1151)."),
+    "SIMD_NUM": ("HW CONSTANT", "80 SIMD32 units (20 WGPs x 4 SIMD32)."),
+    "SE_NUM": ("HW CONSTANT", "Shader Engine count."),
+    "MAX_WAVE_SIZE": ("HW CONSTANT", "32 (Wave32 native on RDNA 3.5)."),
+}
+
 
 def clean_text(text: str) -> str:
     s = " ".join(text.replace("\n", " ").replace("\r", " ").split())
@@ -81,12 +222,12 @@ def clean_text(text: str) -> str:
     return s
 
 
-def load_yaml_meta() -> tuple[dict[str, dict], dict[str, str]]:
-    """Return gfx1151 raw counter defs and sibling-arch fallback descriptions."""
+def load_yaml_meta() -> tuple[dict[str, dict], dict[str, str], list[dict]]:
     cfg = yaml.safe_load(ROCM_YAML.read_text(encoding="utf-8"))
     sdk = cfg.get("rocprofiler-sdk", cfg)
     g1151: dict[str, dict] = {}
     fallback_desc: dict[str, str] = {}
+    derived_nontrivial: list[dict] = []
 
     for c in sdk.get("counters", []):
         name = c.get("name", "")
@@ -104,13 +245,33 @@ def load_yaml_meta() -> tuple[dict[str, dict], dict[str, str]]:
                         "event": d.get("event"),
                         "yaml_desc": ddesc or top_desc,
                     }
-    return g1151, fallback_desc
+                elif d.get("expression"):
+                    if not name.endswith(("_sum", "_max", "_min", "_avr")):
+                        st, note = DERIVED_AUDIT_NOTES.get(name, ("UNVERIFIED", "Derived metric in ROCm 10.2 config.yaml."))
+                        derived_nontrivial.append({
+                            "name": name,
+                            "expression": clean_text(d["expression"]),
+                            "status": st,
+                            "audit_note": note,
+                        })
+    derived_nontrivial.sort(key=lambda x: x["name"])
+    return g1151, fallback_desc, derived_nontrivial
+
+
+def classify_zero(blk: str, name: str) -> str:
+    if blk == "SPI" and "CSN" in name:
+        return "ZERO (SPI_CSN aqlprofile)"
+    if name in ZERO_GRAPHICS_RT_GDS:
+        return "ZERO (graphics/RT/GDS)"
+    if name in ZERO_WAVE64_CWSR:
+        return "ZERO (Wave64/CWSR)"
+    return "ZERO (unexcited)"
 
 
 def main() -> None:
     audit = json.loads(AUDIT_PATH.read_text(encoding="utf-8"))
     bl = audit["block_liveness"]
-    g1151, fallback_desc = load_yaml_meta()
+    g1151, fallback_desc, derived_nontrivial = load_yaml_meta()
 
     records: list[dict] = []
     block_summaries: list[dict] = []
@@ -140,7 +301,7 @@ def main() -> None:
                 s_val, c_val = 0.0, 0.0
                 n_live_total += 1
             else:
-                status = "ZERO"
+                status = classify_zero(blk, name)
                 s_val, c_val = 0.0, 0.0
 
             if name in CALIBRATED_NOTES:
@@ -151,6 +312,9 @@ def main() -> None:
             elif yaml_desc:
                 prov = "ROCm 10.2 YAML"
                 desc = clean_text(yaml_desc)
+            elif name in INFERRED_BLANK_NOTES:
+                prov = "Inferred (AMD naming + live)" if status.startswith("LIVE") else "Inferred (AMD naming)"
+                desc = INFERRED_BLANK_NOTES[name]
             elif name in fallback_desc:
                 prov = "Sibling arch YAML"
                 desc = clean_text(fallback_desc[name])
@@ -182,28 +346,35 @@ def main() -> None:
             "yaml_blank": sum(1 for r in records if r["block"] == blk and r["yaml_blank"]),
         })
 
+    zero_breakdown = dict(Counter(r["status"] for r in records if r["status"].startswith("ZERO")))
     catalog = {
         "target": "gfx1151",
         "rocm_version": "10.2",
         "total_raw_counters": len(records),
         "base_sweep_live": sum(b["base_live"] for b in block_summaries),
         "verified_live_with_targeted": sum(b["verified_live"] for b in block_summaries),
+        "zero_count": sum(b["zero"] for b in block_summaries),
+        "zero_breakdown": zero_breakdown,
         "yaml_blank_count": sum(b["yaml_blank"] for b in block_summaries),
         "blocks": block_summaries,
         "counters": records,
+        "derived_nontrivial_audit": derived_nontrivial,
     }
     OUT_JSON.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
 
-    # Render clean Markdown catalog
     md: list[str] = [
-        "# Complete `gfx1151` Hardware Counter Catalog (`ROCm 10.2`, All 255 Raw Counters)",
+        "# Complete `gfx1151` Hardware Counter & Derived Metric Catalog (`ROCm 10.2`)",
         "",
-        "Exhaustive searchable reference of all **255 raw GPU hardware counters** across all **13 blocks** exposed by `rocprofv3 --list-avail` on AMD Radeon 8060S (`gfx1151`, ROCm `10.2`), cross-referenced with live hardware liveness sweeps (`0` errors across all 255 counters), per-block hardware slot limits, and calibrated meanings for undocumented entries.",
+        "Exhaustive searchable reference of all **255 raw GPU hardware counters** across all **13 blocks** plus all **24 non-trivial derived metrics** (from `155` derived formulas including `_sum`/`_max`/`_min`/`_avr` reductions) exposed by `rocprofv3 --list-avail` on AMD Radeon 8060S (`gfx1151`, ROCm `10.2`).",
         "",
         f"- **Base two-kernel sweep (`stream_64M` + `compute_lds`):** `{catalog['base_sweep_live']} / {catalog['total_raw_counters']}` live (`0` errors).",
-        "- **Including targeted write/atomic/DP/transcendental excitation (`probe_uma_and_gaps.py`):** `"
-        f"{catalog['verified_live_with_targeted']} / {catalog['total_raw_counters']}` verified live.",
-        f"- **Blank `description: ''` in ROCm 10.2 `config.yaml`:** `{catalog['yaml_blank_count']} / {catalog['total_raw_counters']}` counters.",
+        f"- **Including targeted write/atomic/DP/transcendental excitation (`probe_uma_and_gaps.py`):** `{catalog['verified_live_with_targeted']} / {catalog['total_raw_counters']}` verified live.",
+        f"- **Remaining `{catalog['zero_count']}` zero counters classified by cause:** "
+        f"`{zero_breakdown.get('ZERO (SPI_CSN aqlprofile)', 0)}` `SPI_CSN` (`aqlprofile` missing `DEBUG_PIPE_SEL`), "
+        f"`{zero_breakdown.get('ZERO (graphics/RT/GDS)', 0)}` graphics/RT/sampler/removed-GDS, "
+        f"`{zero_breakdown.get('ZERO (Wave64/CWSR)', 0)}` Wave64/CWSR preemption, and "
+        f"`{zero_breakdown.get('ZERO (unexcited)', 0)}` unexcited compute features.",
+        f"- **Blank `description: ''` in ROCm 10.2 `config.yaml`:** `{catalog['yaml_blank_count']} / {catalog['total_raw_counters']}` counters (every blank entry below is either calibrated live on `gfx1151` or explicitly tagged as `Inferred (AMD naming)`).",
         "",
         "## Block Overview",
         "",
@@ -216,6 +387,17 @@ def main() -> None:
             f"| [`{b['block']}`](#{anchor}) | {b['stage']} | `{b['total']}` | `{b['slot_limit']}` "
             f"| `{b['base_live']}` | `{b['verified_live']}` | `{b['yaml_blank']}` |"
         )
+    md.extend([
+        "",
+        "## Audit of Non-Trivial Derived Metrics (`ROCm 10.2` `config.yaml`)",
+        "",
+        "Out of `155` `gfx1151` derived expressions (`131` simple `_sum`/`_max`/`_min`/`_avr` reductions + `24` composite metrics), three composite formulas are broken or permanently zero on `gfx1151`:",
+        "",
+        "| Derived Metric | Status on `gfx1151` | ROCm 10.2 Expression | Audit Finding |",
+        "|---|---|---|---|",
+    ])
+    for d in derived_nontrivial:
+        md.append(f"| `{d['name']}` | **{d['status']}** | `{d['expression']}` | {d['audit_note']} |")
     md.append("")
 
     for b in block_summaries:
@@ -239,10 +421,12 @@ def main() -> None:
 
     md.append("*Generated deterministically by `scripts/generate_counter_catalog.py` from `results/pmu_rocm102_audit.json` and ROCm `10.2` `config.yaml`.*")
     OUT_MD.write_text("\n".join(md) + "\n", encoding="utf-8")
+    still_undoc = sum(1 for r in records if r["provenance"] == "Undocumented (blank YAML)")
     print(
         f"Wrote {OUT_MD.relative_to(ROOT)} and {OUT_JSON.relative_to(ROOT)}: "
-        f"{catalog['total_raw_counters']} counters ({catalog['base_sweep_live']} base live, "
-        f"{catalog['verified_live_with_targeted']} verified live, {catalog['yaml_blank_count']} blank YAML)."
+        f"{catalog['total_raw_counters']} raw ({catalog['base_sweep_live']} base live, "
+        f"{catalog['verified_live_with_targeted']} verified live, {still_undoc} unexplained blanks), "
+        f"{len(derived_nontrivial)} derived audited, zero breakdown={zero_breakdown}."
     )
 
 

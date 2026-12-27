@@ -15,14 +15,14 @@ Every metric in this repository comes from standalone HIP, C++, and Python micro
 
 | Subsystem | Verified Hardware Law (`gfx1151` + Zen 5) | Measured Result | Evidence |
 |---|---|---:|---|
-| **32 MiB MALL (`amd_df`)** | Direct hit/miss counters across 16 Coherent Slaves (`ev=0x005+k*0x40`, `um=0x20` vs. `0x08`, `rr=1.00`) | `98.8%` hit (`818` to `930 GB/s`) up to `32 MiB`; `68.7%` at `64 MiB` | [`df_mall_direct_counters.json`](results/df_mall_direct_counters.json) |
+| **32 MiB MALL (`amd_df`)** | Direct R/W + MALL counters across 16 CS (`0x005:0x20/0x08`, `0x01F:0xFFF`) + `GCM`/`CCM` (8 PMCs, `rr=1.00`) | `98.8%` hit (`818` to `930 GB/s`) up to `32 MiB`; `68.7%` at `64 MiB` | [`df_mall_direct_counters.json`](results/df_mall_direct_counters.json) |
 | **MALL Bypass & Sharing** | `dlc` (not `slc`) bypasses MALL; cached writes dirty MALL; Zen 5 CPU shares the same 32 MiB MALL | `dlc`/NT retains `93` to `107%` (`697` to `770 GB/s`); cached write drops next read to `95.4 GB/s` | [`mall_bypass_and_gpu_tlb.json`](results/mall_bypass_and_gpu_tlb.json) |
 | **GPU TLB (`hipMalloc`)** | True `2 MiB` GPU PTEs on Linux `7.3.9`; `hipHostMalloc`/`hipHostRegister` miss `UTCL2` at `2 GiB` | `UTCL1 = 128` (`256 MiB`, `35` to `49 ns`), `UTCL2 = 1024` (`2 GiB`, `75.5 ns` vs. `142` to `159 ns`) | [`mall_bypass_and_gpu_tlb.json`](results/mall_bypass_and_gpu_tlb.json) |
 | **LDS (`32` banks x `4 B`)** | `ds_read_b64` beats `b128` and `b32`; stride padding (`+4/+8/+16 B`) restores `0.0%` conflict | `8.26 TB/s` (`b64`) > `7.47 TB/s` (`b128`) > `4.38 TB/s` (`b32`) | [`lds_and_wmma_roofline.json`](results/lds_and_wmma_roofline.json) |
 | **Compute Roofline (`2.90 GHz`)** | Sustained `2899 MHz` with zero 15 s STAPM droop (`131 W`, `75 C`); flat occupancy through `176 VGPRs` | `109.0 TOPS` IU4, `56.5 TF/s` BF16 (`95.1%`), `29.2 TOPS` SUDOT4, `22.8 TF/s` VOPD; `192 VGPRs` `-50.5%` | [`lds_and_wmma_roofline.json`](results/lds_and_wmma_roofline.json) |
 | **Small-Batch GEMM** | `WMMA-IU8` beats `SUDOT4` starting at `M = 8` (`N = K = 3072`) | `1.05x` at `M = 8`, `1.65x` at `M = 16`, `2.13x` at `M = 32` | [`lds_and_wmma_roofline.json`](results/lds_and_wmma_roofline.json) |
 | **Coherent UMA & AVX-512** | System-scope atomic ping-pong beats `hipDeviceSynchronize` by `19x`; Zen 5 1T beats GPU on small tensors | `423.2 ns` one-way handoff; CPU wins `<= 256 KiB` (async) and `<= 1 MiB` (sync) | [`uma_coherence_and_special_pmus.json`](results/uma_coherence_and_special_pmus.json) |
-| **ROCm 10.2 GPU PMUs** | 13 blocks swept with `0` errors; `77` blank YAML counters decoded; Issue `#2352` verified fixed | `185 / 255` verified live (`182` base + `3` targeted); ATT/SQTT live; PC sampling unsupported | [`pmu_255_catalog.json`](results/pmu_255_catalog.json) |
+| **ROCm 10.2 GPU PMUs** | 13 blocks swept (`0` errors); `77` blank YAML counters resolved; `24` derived metrics audited (`ALUStalledByLDS` 4x bug) | `185 / 255` verified live (`182` base + `3` targeted); ATT/SQTT live; PC sampling unsupported | [`pmu_255_catalog.json`](results/pmu_255_catalog.json) |
 | **95B MoE LLM Forensics** | 13-block PMU + live ATT on `NemoChonk-95B` (`54 GB` GGUF, `llama.cpp`) | `tg16`: `9.3%` `<10 us` gaps; `MTP`: `20.1%` eager gaps; `pp512`: `2.00B` LDS conflicts; ATT: `99.4%` `vmcnt(2)` | [`nemochonk_95b_forensics.json`](results/nemochonk_95b_forensics.json) |
 
 ---
@@ -52,10 +52,13 @@ Across the 16 Data Fabric Coherent Slaves, `event = 0x005 + k * 0x40` separates 
 sudo sysctl -w kernel.perf_event_paranoid=-1
 sudo modprobe amd-uncore
 
-# Sample Coherent Slaves CS 0..15 in 4-PMC batches (zero multiplexing, rr=1.00):
-#   Total CS 64B read beats : amd_df/event=0x005+k*0x40,umask=0x20/
-#   LPDDR5X miss 64B beats  : amd_df/event=0x005+k*0x40,umask=0x08/
-#   Hardware MALL Hit Rate  : 1 - sum(um=0x08) / sum(um=0x20)
+# Sample CS 0..15 in 8-PMC passes (zero multiplexing, rr=1.00 on DF 4.5):
+#   Pre-MALL Total CS 64B reads : amd_df/event=0x005+k*0x40,umask=0x20/
+#   Post-MALL LPDDR5X reads     : amd_df/event=0x005+k*0x40,umask=0x08/
+#   LPDDR5X DRAM 64B writes     : amd_df/event=0x01F+k*0x40,umask=0xFFF/
+#   Per-master GPU (GCM0..7)    : amd_df/event=0x41F+k*0x40,umask=0xFFE(R)/0xFFF(W)/
+#   Per-master CPU (CCD0/CCD1)  : amd_df/event=0x61E / 0x65E,umask=0xFFE(R)/0xFFF(W)/
+#   Hardware MALL Hit Rate      : 1 - sum(um=0x08) / sum(um=0x20)
 python3 probes/probe_df_mall_counters.py
 ```
 
@@ -114,7 +117,7 @@ Coherent CPU-GPU atomics complete a round trip in `846.3 ns` (`423.2 ns` one-way
 |---|---|
 | [`docs/SILICON_ATLAS.md`](docs/SILICON_ATLAS.md) | Logical microarchitecture reference (MALL, TLB, LDS, WMMA, UMA, 95B MoE LLM case study) |
 | [`docs/PMU_REFERENCE_ROCM102.md`](docs/PMU_REFERENCE_ROCM102.md) | All 13 GPU blocks, slot limits, 77 decoded counters, `amd_df` MALL pair, ATT vs. PC sampling |
-| [`docs/ALL_255_COUNTERS.md`](docs/ALL_255_COUNTERS.md) | Complete searchable catalog of all 255 raw `gfx1151` ROCm 10.2 counters with HW event IDs |
+| [`docs/ALL_255_COUNTERS.md`](docs/ALL_255_COUNTERS.md) | Complete catalog of all 255 raw `gfx1151` counters (with zero taxonomy) + 24 audited derived metrics |
 | [`docs/UPSTREAM_ISSUES_DRAFT.md`](docs/UPSTREAM_ISSUES_DRAFT.md) | Ready-to-file upstream PR and bug report drafts for `ROCm/rocm-systems` and community wikis |
 | [`REPRODUCE.md`](REPRODUCE.md) | Prerequisites and single-command execution guide for all probes and artifact regeneration |
 | [`probes/`](probes/) | Five standalone HIP/C++/Python microbenchmark suites (`probe_*.py`) |
@@ -147,6 +150,7 @@ python3 scripts/verify_repo.py
 
 - **Measured hardware:** Single retail Strix Halo workstation (AMD Ryzen AI Max+ 395, BIOS `1.07`, 128 GiB LPDDR5X-8000, Linux `7.3.9-1-MANJARO`, ROCm `10.2`, `power_dpm_force_performance_level=auto`). Board-specific PPT limits and BIOS AGESA versions may shift sustained clocks or `amd_umc` gating.
 - **Not yet measured:** Controlled `DPM=high` vs. `DPM=auto` end-to-end LLM `AB/BA` power-vs-throughput delta, and XDNA 2 NPU bandwidth/latency (PCI device `c7:00.1` is unbound on stock Manjaro due to missing `/lib/firmware/amdnpu`).
+- **Methodological caveats:** Five audited caveats in v1 JSON data (unaligned `E2b` THP arm reporting `anon_huge_mb = 0.0`, uncoalesced scatter mixing write amplification with TLB misses, `E5b` `1 KiB` CPU pipelining floor, untiled `E4b` GEMM scope, and `DPM=auto` SCLK drop on `T6_128M`) are documented explicitly in [`docs/SILICON_ATLAS.md`](docs/SILICON_ATLAS.md#7-methodological-notes-and-known-v1-measurement-caveats), with probe fixes already landed in [`probes/`](probes/).
 - **Disclosure:** Microbenchmark harnesses, parsing scripts, vector figures, and documentation were authored with AI coding-agent assistance; every hardware claim was executed directly on physical silicon and checked against raw JSON outputs in `results/`.
 
 ---

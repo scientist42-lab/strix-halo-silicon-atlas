@@ -487,7 +487,7 @@ def build_fig4() -> None:
         ("SPI", "[6]", "1/16*", "Only SPI_BUSY live"),
         ("GRBM", "[2]", "10/11", "UTCL2, EA, GUI"),
     ], [
-        "*15 SPI_CSN=0 (no DEBUG_PIPE_SEL)",
+        "*14 SPI_CSN=0 (no DEBUG_PIPE)",
         "ATT/SQTT: LIVE | PC-Sampling: NO",
     ])
 
@@ -498,7 +498,7 @@ def build_fig4() -> None:
         ("TA", "[2]", "12/15", "Addr & TC stall"),
         ("TD", "[2]", "6/10", "TC RAM data stall"),
     ], [
-        "SQ_WAIT_* & LDS: 1-cycle units",
+        "SQ_WAIT_*: 1-cyc (ALUStalled 4x bug)",
         "WMMA raw PMCs: 0 (use --att)",
     ])
 
@@ -514,13 +514,13 @@ def build_fig4() -> None:
     ])
 
     box_frame(794, 78, 222, 160, "4. Data Fabric & 32 MiB MALL", OCHRE)
-    kv_rows(794, 78, 84, [
-        ("amd_df", "16x CS (2 MiB MALL/CS)", SLATE),
-        ("event", "0x005 + k*0x40 (64B)", SLATE),
-        ("um=0x20", "Total CS read beats", NAVY),
-        ("um=0x08", "LPDDR5X miss only", CRIMSON),
-        ("Hit %", "1 - (0x08 / 0x20)", TEAL),
-        ("Run ratio", "1.00 (4 PMCs/pass)", SLATE),
+    kv_rows(794, 78, 74, [
+        ("amd_df", "8 PMCs/pass (rr=1.00)", SLATE),
+        ("CS Read", "0x005+k*0x40 um=0x20", NAVY),
+        ("DRAM Rd", "0x005+k*0x40 um=0x08", CRIMSON),
+        ("DRAM Wr", "0x01F+k*0x40 um=0xFFF", TEAL),
+        ("MALL Hit", "1 - (0x08 / 0x20)", TEAL),
+        ("Masters", "GCM 0x41F | CCM 61E/65E", SLATE),
         ("amd_umc", "0..15 BIOS-gated (0)", MUTED),
     ])
 

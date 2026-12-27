@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase P3: Fine-Grain UMA Coherence, AVX-512 vs GPU Crossover, NPU/RADV Check & 100% PMU Gap Closure.
+"""Fine-Grain UMA Coherence, Zen 5 AVX-512 vs. GPU Crossover, Special PMUs & NPU/RADV Probe.
 
 E5a: Fine-grain coherent CPU<->GPU atomic ping-pong (zero hipDeviceSynchronize!) + GCEA_PRB_REQ live check.
 E5b: Zen 5 AVX-512 (L1/L2/L3) vs Radeon 8060S GPU dispatch latency crossover (1 KiB .. 4 MiB RMSNorm+Dot).
@@ -56,7 +56,8 @@ __global__ void k_pingpong(volatile uint32_t * flag, volatile float * payload, i
     }
 }
 
-// E5b: GPU RMSNorm + sum reduction kernel across N floats (1 KiB .. 4 MiB)
+// E5b: GPU RMSNorm + full scalar reduction kernel across N floats (1 KiB .. 4 MiB)
+// Uses atomicAdd into a single scalar output slot so CPU and GPU perform the exact same complete reduction.
 __global__ void k_rmsnorm_dot(const float * __restrict__ x, float * __restrict__ y, int N) {
     __shared__ float ssum[8];
     int tid = threadIdx.x;
@@ -73,7 +74,8 @@ __global__ void k_rmsnorm_dot(const float * __restrict__ x, float * __restrict__
     if (tid == 0) {
         float tot = 0.0f;
         for (int w = 0; w < (blockDim.x >> 5); ++w) tot += ssum[w];
-        y[blockIdx.x] = rsqrtf(tot / (float)N + 1e-6f);
+        if (gridDim.x == 1) y[0] = rsqrtf(tot / (float)N + 1e-6f);
+        else atomicAdd(y, tot);
     }
 }
 
@@ -221,6 +223,7 @@ CPU_E5B_SRC = r"""
 #include <thread>
 #include <atomic>
 
+__attribute__((noinline))
 static float rmsnorm_dot_1t(const float * __restrict__ x, int N) {
     float acc = 0.0f;
     for (int i = 0; i < N; ++i) acc += x[i] * x[i];
@@ -228,8 +231,11 @@ static float rmsnorm_dot_1t(const float * __restrict__ x, int N) {
 }
 
 int main() {
-    const int maxN = 1048576;
+    const int maxN = 1048576; // 4 MiB
+    // 192 MiB rotating pool (> 64 MiB L3 + 32 MiB MALL) for cold-DRAM arm
+    const size_t cold_floats = (192ULL * 1024 * 1024) / sizeof(float);
     std::vector<float> x(maxN, 0.5f);
+    std::vector<float> cold(cold_floats, 0.5f);
     int sizes[] = {256, 1024, 4096, 16384, 65536, 262144, 1048576};
     volatile float sink = 0.0f;
     for (int N : sizes) {
@@ -238,11 +244,25 @@ int main() {
         int reps = (N <= 16384) ? 5000 : 500;
         auto t0 = std::chrono::steady_clock::now();
         for (int r = 0; r < reps; ++r) {
+            // Defeat cross-iteration hoisting/pipelining on small N (1 KiB .. 16 KiB)
+            asm volatile("" : "+m"(x[0]) :: "memory");
             sink = rmsnorm_dot_1t(x.data(), N);
         }
         auto t1 = std::chrono::steady_clock::now();
-        double us = std::chrono::duration<double, std::micro>(t1 - t0).count() / reps;
-        std::printf("E5B_CPU N=%7d bytes=%7zu cpu_avx512_1t_us=%.3f\n", N, (size_t)N * 4, us);
+        double warm_us = std::chrono::duration<double, std::micro>(t1 - t0).count() / reps;
+
+        // Cold-DRAM arm: step across non-overlapping slices of the 192 MiB buffer
+        size_t slices = std::max<size_t>(1, cold_floats / (size_t)N);
+        int cold_reps = (int)std::min<size_t>(slices, (N <= 16384) ? 1000 : 48);
+        auto c0 = std::chrono::steady_clock::now();
+        for (int r = 0; r < cold_reps; ++r) {
+            const float * p = cold.data() + ((size_t)r * (size_t)N) % (cold_floats - N + 1);
+            asm volatile("" : "+r"(p) :: "memory");
+            sink = rmsnorm_dot_1t(p, N);
+        }
+        auto c1 = std::chrono::steady_clock::now();
+        double cold_us = std::chrono::duration<double, std::micro>(c1 - c0).count() / cold_reps;
+        std::printf("E5B_CPU N=%7d bytes=%7zu cpu_avx512_1t_us=%.3f cpu_cold_1t_us=%.3f\n", N, (size_t)N * 4, warm_us, cold_us);
     }
     (void)sink;
     return 0;
@@ -304,25 +324,28 @@ def main() -> None:
         print("\n=== E5b: Zen 5 AVX-512 (L1/L2/L3) vs Radeon 8060S GPU Crossover (1 KiB .. 4 MiB) ===", flush=True)
         pc = subprocess.run([str(cpu_bin)], capture_output=True, text=True, timeout=30)
         pg = subprocess.run([str(e5_bin), "1"], env=ENV, capture_output=True, text=True, timeout=30)
-        cpu_map, gpu_map = {}, {}
+        cpu_map, cpu_cold_map, gpu_map = {}, {}, {}
         for ln in pc.stdout.splitlines():
-            m = re.match(r"E5B_CPU\s+N=\s*(\d+)\s+bytes=\s*(\d+)\s+cpu_avx512_1t_us=([0-9.]+)", ln)
+            m = re.match(r"E5B_CPU\s+N=\s*(\d+)\s+bytes=\s*(\d+)\s+cpu_avx512_1t_us=([0-9.]+)(?:\s+cpu_cold_1t_us=([0-9.]+))?", ln)
             if m:
                 cpu_map[int(m.group(2))] = float(m.group(3))
+                if m.group(4):
+                    cpu_cold_map[int(m.group(2))] = float(m.group(4))
         for ln in pg.stdout.splitlines():
             m = re.match(r"E5B_GPU\s+N=\s*(\d+)\s+bytes=\s*(\d+)\s+gpu_sync_us=([0-9.]+)\s+gpu_async_us=([0-9.]+)", ln)
             if m:
                 gpu_map[int(m.group(2))] = (float(m.group(3)), float(m.group(4)))
         e5b_rows = []
-        print(f"  {'Bytes':>9s} | {'CPU AVX-512 1T':>14s} | {'GPU Sync':>10s} | {'GPU Async':>10s} | {'Faster (vs Sync)':>16s} | {'Faster (vs Async)':>17s}", flush=True)
-        print("  " + "-" * 90, flush=True)
+        print(f"  {'Bytes':>9s} | {'CPU Warm 1T':>11s} | {'CPU Cold 1T':>11s} | {'GPU Sync':>10s} | {'GPU Async':>10s} | {'Faster (Sync)':>13s} | {'Faster (Async)':>14s}", flush=True)
+        print("  " + "-" * 96, flush=True)
         for b in sorted(cpu_map):
             cus = cpu_map[b]
+            ccus = cpu_cold_map.get(b, 0.0)
             gs, ga = gpu_map.get(b, (0.0, 0.0))
             ws = "CPU" if cus < gs else "GPU"
             wa = "CPU" if cus < ga else "GPU"
-            e5b_rows.append({"bytes": b, "cpu_avx512_1t_us": cus, "gpu_sync_us": gs, "gpu_async_us": ga, "winner_vs_sync": ws, "winner_vs_async": wa})
-            print(f"  {b:9d} | {cus:11.3f} us | {gs:7.2f} us | {ga:7.2f} us | {ws:>16s} | {wa:>17s}", flush=True)
+            e5b_rows.append({"bytes": b, "cpu_avx512_1t_us": cus, "cpu_cold_1t_us": ccus, "gpu_sync_us": gs, "gpu_async_us": ga, "winner_vs_sync": ws, "winner_vs_async": wa})
+            print(f"  {b:9d} | {cus:8.3f} us | {ccus:8.3f} us | {gs:7.2f} us | {ga:7.2f} us | {ws:>13s} | {wa:>14s}", flush=True)
         report["e5b_cpu_gpu_crossover"] = e5b_rows
 
         # ---- E6a: Special Counter Excitation (FP64, TRANS, ATOMIC, GCEA_WDRAM_*) ----
@@ -362,9 +385,10 @@ def main() -> None:
             "spm_help_lines": spm_lines,
         }
 
-        # ---- E6c: Decode ATT `v_illegal` in gated_delta_net_cuda_hh3 via llvm-objdump ----
+        # ---- E6c: Decode ATT `v_illegal` in gated_delta_net_cuda_hh3 via llvm-objdump (optional external binary) ----
         print("\n=== E6c: Identify Real RDNA 3.5 Opcode Behind ATT `v_illegal` in gated_delta_net_cuda_hh3 ===", flush=True)
-        gdn_obj = Path("libggml-hip.so")
+        ggml_env = os.environ.get("ATLAS_GGML_HIP_SO", "")
+        gdn_obj = Path(ggml_env) if ggml_env else Path("libggml-hip.so")
         e6c_res: dict[str, Any] = {"obj_exists": gdn_obj.exists()}
         if gdn_obj.exists():
             # Extract gfx1151 bundle via clang-offload-bundler
@@ -430,6 +454,7 @@ def main() -> None:
             print(f"  lspci: {ln}", flush=True)
         report["e6d_npu_radv_thp"] = npu_info
 
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(report, indent=2))
     print(f"\n[SAVED] {OUT_JSON}", flush=True)
 

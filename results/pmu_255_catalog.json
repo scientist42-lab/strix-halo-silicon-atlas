@@ -4,6 +4,13 @@
   "total_raw_counters": 255,
   "base_sweep_live": 182,
   "verified_live_with_targeted": 185,
+  "zero_count": 70,
+  "zero_breakdown": {
+    "ZERO (unexcited)": 39,
+    "ZERO (graphics/RT/GDS)": 11,
+    "ZERO (Wave64/CWSR)": 6,
+    "ZERO (SPI_CSN aqlprofile)": 14
+  },
   "yaml_blank_count": 77,
   "blocks": [
     {
@@ -167,7 +174,7 @@
       "block": "SQ",
       "event": 276,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -239,7 +246,7 @@
       "block": "SQ",
       "event": 310,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -311,7 +318,7 @@
       "block": "SQ",
       "event": 275,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -431,7 +438,7 @@
       "block": "SQ",
       "event": 285,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -443,7 +450,7 @@
       "block": "SQ",
       "event": 1,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -479,7 +486,7 @@
       "block": "SQ",
       "event": 12,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -527,7 +534,7 @@
       "block": "SQ",
       "event": 55,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -539,7 +546,7 @@
       "block": "SQ",
       "event": 53,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -566,8 +573,8 @@
       "status": "LIVE",
       "stream_val": 65536.0,
       "compute_val": 4096.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "FLAT/GLOBAL load instructions issued by the sequencer.",
       "yaml_blank": true
     },
     {
@@ -578,8 +585,8 @@
       "status": "LIVE",
       "stream_val": 1.0,
       "compute_val": 4096.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "FLAT/GLOBAL store instructions issued by the sequencer.",
       "yaml_blank": true
     },
     {
@@ -587,7 +594,7 @@
       "block": "SQ",
       "event": 54,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -602,8 +609,8 @@
       "status": "LIVE",
       "stream_val": 387328.0,
       "compute_val": 4579328.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Internal sequencer-generated instructions (non-ISA micro-ops).",
       "yaml_blank": true
     },
     {
@@ -623,11 +630,11 @@
       "block": "SQ",
       "event": 171,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "Direct-to-LDS load instructions bypassing VGPRs (zero on standard compute kernels).",
       "yaml_blank": true
     },
     {
@@ -635,11 +642,11 @@
       "block": "SQ",
       "event": 172,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "Graphics interpolation parameter loads into LDS (zero on compute workloads).",
       "yaml_blank": true
     },
     {
@@ -698,8 +705,8 @@
       "status": "LIVE",
       "stream_val": 0.0,
       "compute_val": 32768.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Texture / VMEM image instructions issued by the sequencer.",
       "yaml_blank": true
     },
     {
@@ -707,7 +714,7 @@
       "block": "SQ",
       "event": 66,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -746,8 +753,8 @@
       "status": "LIVE (targeted)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Calibrated on gfx1151",
+      "description": "Double-precision (FP64) VALU instructions issued (verified live: 135,168 on FP64 FMA excitation).",
       "yaml_blank": true
     },
     {
@@ -791,11 +798,11 @@
       "block": "SQ",
       "event": 173,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "Wave32 graphics interpolation parameter loads into LDS (zero on compute).",
       "yaml_blank": true
     },
     {
@@ -818,8 +825,8 @@
       "status": "LIVE",
       "stream_val": 0.0,
       "compute_val": 147456.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Active execution cycles for LDS instructions in the sequencer.",
       "yaml_blank": true
     },
     {
@@ -839,7 +846,7 @@
       "block": "SQ",
       "event": 88,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -851,7 +858,7 @@
       "block": "SQ",
       "event": 89,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -863,7 +870,7 @@
       "block": "SQ",
       "event": 90,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -887,7 +894,7 @@
       "block": "SQ",
       "event": 260,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -899,7 +906,7 @@
       "block": "SQ",
       "event": 259,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -911,7 +918,7 @@
       "block": "SQ",
       "event": 258,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -923,7 +930,7 @@
       "block": "SQ",
       "event": 7,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -986,8 +993,8 @@
       "status": "LIVE",
       "stream_val": 0.0,
       "compute_val": 35485727.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Wavefront stall cycles waiting at s_barrier synchronization points (1-cycle units).",
       "yaml_blank": true
     },
     {
@@ -998,8 +1005,8 @@
       "status": "LIVE",
       "stream_val": 143998047.0,
       "compute_val": 16531561.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Wavefront stall cycles waiting on any s_waitcnt dependency (VMEM, LDS, or SMEM).",
       "yaml_blank": true
     },
     {
@@ -1046,8 +1053,8 @@
       "status": "LIVE",
       "stream_val": 1532649.0,
       "compute_val": 1774241.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Wavefront stall cycles waiting on instruction cache fetch / decode.",
       "yaml_blank": true
     },
     {
@@ -1071,7 +1078,7 @@
       "stream_val": 0.0,
       "compute_val": 223756.0,
       "provenance": "Unit corrected (gfx1151)",
-      "description": "Wavefront cycles waiting on LDS instructions in 1-cycle units (48.3% to 65.8% on pure LDS kernels).",
+      "description": "Wavefront cycles waiting on LDS instructions in 1-cycle units (48.3% to 65.8% on pure LDS kernels; ALUStalledByLDS 400x factor is wrong).",
       "yaml_blank": false
     },
     {
@@ -1127,7 +1134,7 @@
       "block": "SQ",
       "event": 83,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (Wave64/CWSR)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1151,7 +1158,7 @@
       "block": "SQ",
       "event": 14,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (Wave64/CWSR)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1163,7 +1170,7 @@
       "block": "SQ",
       "event": 18,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1175,7 +1182,7 @@
       "block": "SQ",
       "event": 17,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1211,7 +1218,7 @@
       "block": "SQ",
       "event": 19,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (Wave64/CWSR)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1223,7 +1230,7 @@
       "block": "SQ",
       "event": 20,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (Wave64/CWSR)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1295,7 +1302,7 @@
       "block": "SQG",
       "event": 33,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1331,7 +1338,7 @@
       "block": "SQG",
       "event": 12,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (Wave64/CWSR)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1343,7 +1350,7 @@
       "block": "SQG",
       "event": 13,
       "slot_limit": 8,
-      "status": "ZERO",
+      "status": "ZERO (Wave64/CWSR)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1358,8 +1365,8 @@
       "status": "LIVE",
       "stream_val": 226490.0,
       "compute_val": 520266.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Calibrated on gfx1151",
+      "description": "Shader Processor Input active cycles (only live SPI counter on ROCm 10.2 gfx1151).",
       "yaml_blank": true
     },
     {
@@ -1367,7 +1374,7 @@
       "block": "SPI",
       "event": 46,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1379,7 +1386,7 @@
       "block": "SPI",
       "event": 47,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1391,7 +1398,7 @@
       "block": "SPI",
       "event": 50,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1403,7 +1410,7 @@
       "block": "SPI",
       "event": 45,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1415,7 +1422,7 @@
       "block": "SPI",
       "event": 179,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1427,7 +1434,7 @@
       "block": "SPI",
       "event": 181,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1439,7 +1446,7 @@
       "block": "SPI",
       "event": 174,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1451,7 +1458,7 @@
       "block": "SPI",
       "event": 144,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1463,7 +1470,7 @@
       "block": "SPI",
       "event": 149,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1475,7 +1482,7 @@
       "block": "SPI",
       "event": 154,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1487,7 +1494,7 @@
       "block": "SPI",
       "event": 183,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1499,7 +1506,7 @@
       "block": "SPI",
       "event": 159,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1511,7 +1518,7 @@
       "block": "SPI",
       "event": 169,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1523,7 +1530,7 @@
       "block": "SPI",
       "event": 164,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1535,7 +1542,7 @@
       "block": "SPI",
       "event": 188,
       "slot_limit": 6,
-      "status": "ZERO",
+      "status": "ZERO (SPI_CSN aqlprofile)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Root-caused on gfx1151",
@@ -1550,8 +1557,8 @@
       "status": "LIVE",
       "stream_val": 0.0,
       "compute_val": 96.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Per-CU L0 vector cache (TCP) stall cycles due to full data FIFO.",
       "yaml_blank": true
     },
     {
@@ -1586,8 +1593,8 @@
       "status": "LIVE",
       "stream_val": 131072.0,
       "compute_val": 8192.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Read requests forwarded from per-CU L0 (TCP) to per-SA L1 (GL1C).",
       "yaml_blank": true
     },
     {
@@ -1598,8 +1605,8 @@
       "status": "LIVE",
       "stream_val": 131072.0,
       "compute_val": 8192.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "128-byte read requests forwarded from TCP to GL1C.",
       "yaml_blank": true
     },
     {
@@ -1610,8 +1617,8 @@
       "status": "LIVE",
       "stream_val": 1.0,
       "compute_val": 16384.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Write requests forwarded from per-CU L0 (TCP) to per-SA L1 (GL1C).",
       "yaml_blank": true
     },
     {
@@ -1622,8 +1629,8 @@
       "status": "LIVE",
       "stream_val": 747129.0,
       "compute_val": 27023.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Backpressure stall cycles from GL1C pushing back on TCP.",
       "yaml_blank": true
     },
     {
@@ -1670,8 +1677,8 @@
       "status": "LIVE",
       "stream_val": 131072.0,
       "compute_val": 8192.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Total read requests arriving at per-CU L0 vector cache (TCP).",
       "yaml_blank": true
     },
     {
@@ -1682,8 +1689,8 @@
       "status": "LIVE",
       "stream_val": 1.0,
       "compute_val": 8192.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Total write requests arriving at per-CU L0 vector cache (TCP).",
       "yaml_blank": true
     },
     {
@@ -1718,8 +1725,8 @@
       "status": "LIVE",
       "stream_val": 1831.0,
       "compute_val": 6107.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "TCP request stall cycles pushing back on Texture Addressing (TA).",
       "yaml_blank": true
     },
     {
@@ -1742,8 +1749,8 @@
       "status": "LIVE",
       "stream_val": 1964589.0,
       "compute_val": 666682.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Active clock cycles in per-SA L1 cache (GL1C).",
       "yaml_blank": true
     },
     {
@@ -1754,8 +1761,8 @@
       "status": "LIVE",
       "stream_val": 2257520.0,
       "compute_val": 4738032.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Total clock cycles elapsed in GL1C (denominator for GL1C_BUSY).",
       "yaml_blank": true
     },
     {
@@ -1766,8 +1773,8 @@
       "status": "LIVE",
       "stream_val": 262188.0,
       "compute_val": 16392.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Read requests forwarded from GL1C to global L2 (GL2C).",
       "yaml_blank": true
     },
     {
@@ -1778,8 +1785,8 @@
       "status": "LIVE",
       "stream_val": 262188.0,
       "compute_val": 16392.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "128-byte read requests from GL1C to GL2C.",
       "yaml_blank": true
     },
     {
@@ -1787,11 +1794,11 @@
       "block": "GL1C",
       "event": 6,
       "slot_limit": 4,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "32-byte read requests from GL1C to GL2C (zero on aligned 128B streaming).",
       "yaml_blank": true
     },
     {
@@ -1799,11 +1806,11 @@
       "block": "GL1C",
       "event": 7,
       "slot_limit": 4,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "64-byte read requests from GL1C to GL2C (zero on aligned 128B streaming).",
       "yaml_blank": true
     },
     {
@@ -1826,8 +1833,8 @@
       "status": "LIVE",
       "stream_val": 1.0,
       "compute_val": 32768.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Write requests forwarded from GL1C to GL2C.",
       "yaml_blank": true
     },
     {
@@ -1835,11 +1842,11 @@
       "block": "GL1C",
       "event": 10,
       "slot_limit": 4,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "32-byte write requests from GL1C to GL2C (zero on aligned 64B/128B stores).",
       "yaml_blank": true
     },
     {
@@ -1850,8 +1857,8 @@
       "status": "LIVE",
       "stream_val": 1.0,
       "compute_val": 32768.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "64-byte write requests from GL1C to GL2C.",
       "yaml_blank": true
     },
     {
@@ -1874,8 +1881,8 @@
       "status": "LIVE",
       "stream_val": 262205.0,
       "compute_val": 49192.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Total lookup requests arriving at per-SA L1 cache (GL1C).",
       "yaml_blank": true
     },
     {
@@ -1886,8 +1893,8 @@
       "status": "LIVE",
       "stream_val": 262189.0,
       "compute_val": 49160.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Cache misses in per-SA L1 cache (GL1C); denominator for GL1C_GL2_REQ_READ_LATENCY.",
       "yaml_blank": true
     },
     {
@@ -1898,8 +1905,8 @@
       "status": "LIVE",
       "stream_val": 262204.0,
       "compute_val": 16424.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Read lookup requests arriving at GL1C.",
       "yaml_blank": true
     },
     {
@@ -1919,7 +1926,7 @@
       "block": "GL1C",
       "event": 23,
       "slot_limit": 4,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -1946,8 +1953,8 @@
       "status": "LIVE",
       "stream_val": 1.0,
       "compute_val": 32768.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Write lookup requests arriving at GL1C.",
       "yaml_blank": true
     },
     {
@@ -1967,11 +1974,11 @@
       "block": "GL1C",
       "event": 32,
       "slot_limit": 4,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "GL1C stall cycles due to full latency FIFO (zero on tested workloads).",
       "yaml_blank": true
     },
     {
@@ -1982,8 +1989,8 @@
       "status": "LIVE",
       "stream_val": 505600.0,
       "compute_val": 4709433.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "GL1C cycles starved waiting for incoming requests from TCP.",
       "yaml_blank": true
     },
     {
@@ -2018,8 +2025,8 @@
       "status": "LIVE (targeted)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Calibrated on gfx1151",
+      "description": "Global atomic operations handled by GL2C (verified live: 4,096 on atomicAdd excitation).",
       "yaml_blank": true
     },
     {
@@ -2039,11 +2046,11 @@
       "block": "GL2C",
       "event": 81,
       "slot_limit": 4,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "96-byte compressed graphics read requests in GL2C (zero on compute).",
       "yaml_blank": true
     },
     {
@@ -2075,7 +2082,7 @@
       "block": "GL2C",
       "event": 99,
       "slot_limit": 4,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -2099,7 +2106,7 @@
       "block": "GL2C",
       "event": 101,
       "slot_limit": 4,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -2210,8 +2217,8 @@
       "status": "LIVE",
       "stream_val": 262205.0,
       "compute_val": 16394.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Total read requests handled by global L2 cache (GL2C).",
       "yaml_blank": true
     },
     {
@@ -2222,8 +2229,8 @@
       "status": "LIVE",
       "stream_val": 262188.0,
       "compute_val": 16392.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "128-byte read requests handled by GL2C.",
       "yaml_blank": true
     },
     {
@@ -2231,11 +2238,11 @@
       "block": "GL2C",
       "event": 73,
       "slot_limit": 4,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "32-byte read requests handled by GL2C (zero on aligned 128B streaming).",
       "yaml_blank": true
     },
     {
@@ -2246,8 +2253,8 @@
       "status": "LIVE",
       "stream_val": 17.0,
       "compute_val": 2.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "64-byte read requests handled by GL2C.",
       "yaml_blank": true
     },
     {
@@ -2258,8 +2265,8 @@
       "status": "LIVE",
       "stream_val": 262208.0,
       "compute_val": 49161.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Total lookup requests (read + write + atomic) arriving at GL2C.",
       "yaml_blank": true
     },
     {
@@ -2270,8 +2277,8 @@
       "status": "LIVE",
       "stream_val": 1.0,
       "compute_val": 32768.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Total write requests handled by GL2C.",
       "yaml_blank": true
     },
     {
@@ -2291,7 +2298,7 @@
       "block": "GCEA",
       "event": 68,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "Calibrated on gfx1151",
@@ -2306,8 +2313,8 @@
       "status": "LIVE",
       "stream_val": 1313303.0,
       "compute_val": 82934.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Chained DRAM read requests per GCEA client group.",
       "yaml_blank": true
     },
     {
@@ -2318,8 +2325,8 @@
       "status": "LIVE",
       "stream_val": 952525.0,
       "compute_val": 42551.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Valid DRAM read bank/channel slots per cycle in GCEA.",
       "yaml_blank": true
     },
     {
@@ -2330,8 +2337,8 @@
       "status": "LIVE",
       "stream_val": 1313063.0,
       "compute_val": 82612.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "DRAM read requests issued per GCEA client group.",
       "yaml_blank": true
     },
     {
@@ -2378,8 +2385,8 @@
       "status": "LIVE",
       "stream_val": 2369259.0,
       "compute_val": 297855.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "System Arbiter DRAM requests per virtual channel.",
       "yaml_blank": true
     },
     {
@@ -2390,8 +2397,8 @@
       "status": "LIVE",
       "stream_val": 2369259.0,
       "compute_val": 297855.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Total System Arbiter requests per virtual channel.",
       "yaml_blank": true
     },
     {
@@ -2426,8 +2433,8 @@
       "status": "LIVE",
       "stream_val": 2020.0,
       "compute_val": 9285.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Chained DRAM write requests per GCEA client group (live on 64 MiB store).",
       "yaml_blank": true
     },
     {
@@ -2438,8 +2445,8 @@
       "status": "LIVE",
       "stream_val": 4637.0,
       "compute_val": 25182.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Valid DRAM write bank/channel slots per cycle in GCEA (live on 64 MiB store).",
       "yaml_blank": true
     },
     {
@@ -2450,8 +2457,8 @@
       "status": "LIVE",
       "stream_val": 1905.0,
       "compute_val": 79995.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "DRAM write requests issued per GCEA client group (live on 64 MiB store).",
       "yaml_blank": true
     },
     {
@@ -2507,7 +2514,7 @@
       "block": "CPC",
       "event": 26,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -2579,7 +2586,7 @@
       "block": "CPC",
       "event": 32,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -2594,8 +2601,8 @@
       "status": "LIVE",
       "stream_val": 197.0,
       "compute_val": 197.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "Compute Command Processor Graphics Cache Rinse Interface Unit busy cycles.",
       "yaml_blank": true
     },
     {
@@ -2603,11 +2610,11 @@
       "block": "CPC",
       "event": 51,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "CPC GUS read requests sent (zero on tested compute workloads).",
       "yaml_blank": true
     },
     {
@@ -2615,11 +2622,11 @@
       "block": "CPC",
       "event": 50,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "CPC GUS write requests sent (zero on tested compute workloads).",
       "yaml_blank": true
     },
     {
@@ -2654,8 +2661,8 @@
       "status": "LIVE",
       "stream_val": 4243.0,
       "compute_val": 15649.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "CPC Micro-Engine 1 stall cycles waiting on Read-Order Queue data.",
       "yaml_blank": true
     },
     {
@@ -2663,11 +2670,11 @@
       "block": "CPC",
       "event": 9,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "CPC ME1 stall cycles waiting on memory read completion.",
       "yaml_blank": true
     },
     {
@@ -2675,11 +2682,11 @@
       "block": "CPC",
       "event": 10,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "CPC ME1 stall cycles waiting on memory write completion.",
       "yaml_blank": true
     },
     {
@@ -2687,11 +2694,11 @@
       "block": "CPC",
       "event": 6,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "CPC ME1 stall cycles waiting on Register Command Interface Unit ready.",
       "yaml_blank": true
     },
     {
@@ -2702,8 +2709,8 @@
       "status": "LIVE",
       "stream_val": 6410.0,
       "compute_val": 902.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "CPC Micro-Engine Compute firmware instruction cache hits.",
       "yaml_blank": true
     },
     {
@@ -2711,11 +2718,11 @@
       "block": "CPC",
       "event": 44,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming)",
+      "description": "CPC Micro-Engine Compute firmware instruction cache misses.",
       "yaml_blank": true
     },
     {
@@ -2726,8 +2733,8 @@
       "status": "LIVE",
       "stream_val": 54.0,
       "compute_val": 3.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "CPC Texture Cache Interface Unit read requests sent.",
       "yaml_blank": true
     },
     {
@@ -2738,8 +2745,8 @@
       "status": "LIVE",
       "stream_val": 284.0,
       "compute_val": 12.0,
-      "provenance": "Undocumented (blank YAML)",
-      "description": "Empty description in ROCm 10.2 config.yaml.",
+      "provenance": "Inferred (AMD naming + live)",
+      "description": "CPC Texture Cache Interface Unit write requests sent.",
       "yaml_blank": true
     },
     {
@@ -2831,7 +2838,7 @@
       "block": "GRBM",
       "event": 25,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -2903,7 +2910,7 @@
       "block": "TA",
       "event": 11,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -2927,7 +2934,7 @@
       "block": "TA",
       "event": 58,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -2951,7 +2958,7 @@
       "block": "TA",
       "event": 55,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -3119,7 +3126,7 @@
       "block": "TD",
       "event": 6,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -3131,7 +3138,7 @@
       "block": "TD",
       "event": 3,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -3143,7 +3150,7 @@
       "block": "TD",
       "event": 4,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (graphics/RT/GDS)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -3155,7 +3162,7 @@
       "block": "TD",
       "event": 40,
       "slot_limit": 2,
-      "status": "ZERO",
+      "status": "ZERO (unexcited)",
       "stream_val": 0.0,
       "compute_val": 0.0,
       "provenance": "ROCm 10.2 YAML",
@@ -3197,6 +3204,152 @@
       "provenance": "ROCm 10.2 YAML",
       "description": "TD is processing or waiting for data. Perf_Windowing not supported for this counter.",
       "yaml_blank": false
+    }
+  ],
+  "derived_nontrivial_audit": [
+    {
+      "name": "ALUStalledByLDS",
+      "expression": "400*reduce(SQ_WAIT_INST_LDS,sum)/reduce(SQ_WAVES,sum)/reduce(GRBM_GUI_ACTIVE,max)",
+      "status": "BROKEN (4x + denom)",
+      "audit_note": "Uses legacy 400* quad-cycle factor on 1-cycle SQ_WAIT_INST_LDS and divides by SQ_WAVES * GRBM_GUI_ACTIVE instead of SQ_WAVE_CYCLES. Use 100 * SQ_WAIT_INST_LDS / SQ_WAVE_CYCLES."
+    },
+    {
+      "name": "CU_NUM",
+      "expression": "simd_count/simd_per_cu",
+      "status": "HW CONSTANT",
+      "audit_note": "40 CUs on Radeon 8060S (gfx1151)."
+    },
+    {
+      "name": "FETCH_SIZE",
+      "expression": "(GL2C_EA_RDREQ_32B_sum*32+GL2C_EA_RDREQ_64B_sum*64+GL2C_EA_RDREQ_96B_sum*96+GL2C_EA_RDREQ_128B_sum*128)/1024",
+      "status": "VERIFIED EXACT",
+      "audit_note": "ROCm #2352 fixed in ROCm 10.2: GL2C_EA_RDREQ_128B * 128 / 1024 matches 64/128/256 MiB to 100.00% (counts upstream of 32 MiB MALL)."
+    },
+    {
+      "name": "GDSInsts",
+      "expression": "reduce(SQ_INSTS_GDS,sum)/reduce(SQ_WAVES,sum)",
+      "status": "ALWAYS ZERO",
+      "audit_note": "Global Data Share (GDS) was removed on RDNA 3 / 3.5 (SQ_INSTS_GDS = 0)."
+    },
+    {
+      "name": "GPUBusy",
+      "expression": "100*reduce(GRBM_GUI_ACTIVE,max)/reduce(GRBM_COUNT,max)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "100 * GRBM_GUI_ACTIVE / GRBM_COUNT."
+    },
+    {
+      "name": "GPU_UTIL",
+      "expression": "100*reduce(GRBM_GUI_ACTIVE,max)/reduce(GRBM_COUNT,max)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "Alias of GPUBusy."
+    },
+    {
+      "name": "L2CacheHit",
+      "expression": "100*reduce(GL2C_HIT,sum)/(reduce(GL2C_HIT,sum)+reduce(GL2C_MISS,sum))",
+      "status": "VERIFIED LIVE",
+      "audit_note": "100 * GL2C_HIT / (GL2C_HIT + GL2C_MISS); drops from 95.9% at 2 MiB to 0.01% at 8 MiB."
+    },
+    {
+      "name": "LDSBankConflict",
+      "expression": "100*reduce(SQC_LDS_BANK_CONFLICT,sum)/reduce(SQC_LDS_IDX_ACTIVE,sum)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "100 * SQC_LDS_BANK_CONFLICT / SQC_LDS_IDX_ACTIVE; 0.0% clean/padded, 49.9% 2-way, 74.9% 4-way, 96.9% 32-way."
+    },
+    {
+      "name": "LdsLatency",
+      "expression": "reduce(accumulate(SQ_INST_LEVEL_LDS, HIGH_RES),sum)/reduce(SQ_INSTS_LDS,sum)",
+      "status": "ALWAYS ZERO",
+      "audit_note": "Depends on SQ_INST_LEVEL_LDS which returns 0 on gfx1151 even during pure LDS benchmarks."
+    },
+    {
+      "name": "MAX_WAVE_SIZE",
+      "expression": "wave_front_size",
+      "status": "HW CONSTANT",
+      "audit_note": "32 (Wave32 native on RDNA 3.5)."
+    },
+    {
+      "name": "MeanOccupancyPerActiveCU",
+      "expression": "reduce(SQ_WAVE_CYCLES,sum)/reduce(SQ_BUSY_CYCLES,sum)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "SQ_WAVE_CYCLES / SQ_BUSY_CYCLES."
+    },
+    {
+      "name": "MeanOccupancyPerCU",
+      "expression": "reduce(SQ_WAVE_CYCLES,sum)/reduce(GRBM_GUI_ACTIVE,max)/CU_NUM",
+      "status": "VERIFIED EXACT",
+      "audit_note": "Uses 1-cycle SQ_WAVE_CYCLES / GRBM_GUI_ACTIVE / 40 without legacy 4x scaling; reaches 31.7 waves/CU on WMMA peak."
+    },
+    {
+      "name": "MemUnitBusy",
+      "expression": "100*reduce(TA_TA_BUSY,max)/reduce(GRBM_GUI_ACTIVE,max)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "100 * TA_TA_BUSY / GRBM_GUI_ACTIVE."
+    },
+    {
+      "name": "OccupancyPercent",
+      "expression": "100*reduce(SQ_WAVE_CYCLES,sum)/reduce(GRBM_GUI_ACTIVE,max)/CU_NUM/32",
+      "status": "VERIFIED EXACT",
+      "audit_note": "Normalizes MeanOccupancyPerCU against 32 wave32/CU hardware ceiling (98.9% at 31.7 waves/CU)."
+    },
+    {
+      "name": "SALUInsts",
+      "expression": "reduce(SQ_INSTS_SALU,sum)/reduce(SQ_WAVES,sum)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "SQ_INSTS_SALU / SQ_WAVES."
+    },
+    {
+      "name": "SE_NUM",
+      "expression": "array_count/simd_arrays_per_engine",
+      "status": "HW CONSTANT",
+      "audit_note": "Shader Engine count."
+    },
+    {
+      "name": "SFetchInsts",
+      "expression": "reduce(SQ_INSTS_SMEM,sum)/reduce(SQ_WAVES,sum)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "SQ_INSTS_SMEM / SQ_WAVES."
+    },
+    {
+      "name": "SIMD_NUM",
+      "expression": "simd_count",
+      "status": "HW CONSTANT",
+      "audit_note": "80 SIMD32 units (20 WGPs x 4 SIMD32)."
+    },
+    {
+      "name": "SIMD_UTILIZATION",
+      "expression": "reduce(SQ_BUSY_CYCLES,sum)/reduce(GRBM_COUNT,max)/(SIMD_NUM/4)",
+      "status": "CHECK SCALING",
+      "audit_note": "Divides SQ_BUSY_CYCLES by (SIMD_NUM / 4 = 20); prefer WGPUtilization = 100 * SQG_BUSY_CYCLES / SQG_CYCLES."
+    },
+    {
+      "name": "VALUInsts",
+      "expression": "reduce(SQ_INSTS_VALU,sum)/reduce(SQ_WAVES,sum)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "SQ_INSTS_VALU / SQ_WAVES."
+    },
+    {
+      "name": "WGPUtilization",
+      "expression": "100*reduce(SQG_BUSY_CYCLES,sum)/reduce(SQG_CYCLES,sum)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "100 * SQG_BUSY_CYCLES / SQG_CYCLES across all 20 WGPs."
+    },
+    {
+      "name": "WRITE_SIZE",
+      "expression": "((GL2C_MC_WRREQ_sum-GL2C_EA_WRREQ_64B_sum)*32+GL2C_EA_WRREQ_64B_sum*64)/1024",
+      "status": "VERIFIED EXACT",
+      "audit_note": "Matches exact 64.000 MiB (1,024,000 * 64 B) on 64 MiB store calibration."
+    },
+    {
+      "name": "Wavefronts",
+      "expression": "reduce(SQ_WAVES,sum)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "Total wave32 wavefronts launched (reduce(SQ_WAVES, sum))."
+    },
+    {
+      "name": "WriteUnitStalled",
+      "expression": "100*GL2C_WRREQ_STALL_max/reduce(GRBM_GUI_ACTIVE,max)",
+      "status": "VERIFIED LIVE",
+      "audit_note": "100 * GL2C_WRREQ_STALL_max / GRBM_GUI_ACTIVE."
     }
   ]
 }

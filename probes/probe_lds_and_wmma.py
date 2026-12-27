@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Phase P2: Live-Silicon Strix Halo (gfx1151) LDS Bank-Conflict Cost Model & WMMA / SDOT4 / VOPD Roofline.
+"""Live-Silicon Strix Halo (gfx1151) LDS Bank-Conflict Cost Model & WMMA / SUDOT4 / VOPD Roofline.
 
 E3: LDS Bank-Conflict Cost Model (ds_read_b32 / b64 / b128 across strides 1..32 + minimal padding +4B/+8B/+16B)
     measured with bare TB/s + rocprofv3 (SQC_LDS_BANK_CONFLICT, SQC_LDS_IDX_ACTIVE, SQ_INSTS_LDS, SQ_WAIT_INST_LDS).
 
-E4a: Peak WMMA Throughput (FP16, BF16, IU8, IU4) + SDOT4 + Dual-Issue FP32 VOPD + VGPR Occupancy Cliff.
-E4b: Realistic GEMM Batch Crossover (M = 2, 4, 8, 16, 32, 64, 128 at N=3072, K=3072):
-     WMMA-BF16 vs WMMA-IU8 vs SDOT4-INT8 (directly informs MTP Verify B=3..8 & Prefill).
+E4a: Peak WMMA Throughput (FP16, BF16, IU8, IU4) + SUDOT4 + Dual-Issue FP32 VOPD + VGPR Occupancy Cliff.
+E4b: Untiled small-batch GEMM Crossover (M = 2, 4, 8, 16, 32, 64, 128 at N=3072, K=3072):
+     WMMA-BF16 vs WMMA-IU8 vs SUDOT4-INT8 (baseline untiled comparison; tiled MMQ/rocBLAS may shift crossover M).
 E4c: 15-second Sustained BF16-WMMA STAPM/Power/SCLK trajectory (t = 0s .. 15s).
 """
 from __future__ import annotations
@@ -33,6 +33,7 @@ ENV.update({"HSA_ENABLE_COREDUMP": "0", "ROCR_VISIBLE_DEVICES": "0", "HIP_VISIBL
 
 E3_SRC = r"""
 #include <hip/hip_runtime.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
@@ -99,19 +100,19 @@ int main(int argc, char ** argv) {
         int cur = id++;
         if (sel >= 0 && sel != cur) return;
         double bytes = (double)GRID * BLK * IT * 4.0 * (double)elem_bytes;
-        float best_ms = 1e9f;
-        int reps = (sel >= 0) ? 1 : 3;
+        int reps = (sel >= 0) ? 1 : 5;
+        float times[5] = {};
         for (int r = 0; r < reps; ++r) {
             (void)hipEventRecord(e0);
             fn();
             (void)hipEventRecord(e1);
             (void)hipEventSynchronize(e1);
-            float ms = 0.0f;
-            (void)hipEventElapsedTime(&ms, e0, e1);
-            if (ms < best_ms) best_ms = ms;
+            (void)hipEventElapsedTime(&times[r], e0, e1);
         }
-        double tbs = bytes / (best_ms * 1e9);
-        std::printf("E3 %d %s elemB=%zu ms=%.4f tbs=%.3f\n", cur, label, elem_bytes, best_ms, tbs);
+        std::sort(times, times + reps);
+        float med_ms = times[reps / 2];
+        double tbs = bytes / (med_ms * 1e9);
+        std::printf("E3 %d %s elemB=%zu ms=%.4f tbs=%.3f\n", cur, label, elem_bytes, med_ms, tbs);
     };
 
     // b32 (4B): stride 1 (0-way), 2 (2-way), 4 (4-way), 8 (8-way), 16 (16-way), 32 (32-way!), 33 (padded +4B -> 0-way!)
@@ -148,6 +149,7 @@ E4_SRC = r"""
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 #include <hip/hip_bf16.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
@@ -383,8 +385,6 @@ int main(int argc, char ** argv) {
         // 15-second sustained BF16 WMMA soak: prints instantaneous TFLOPS every ~0.5s
         constexpr int GRID = 640, BLK = 256, ITERS = 4096, NACC = 4;
         double ops_per_call = (double)GRID * (BLK / 32) * ITERS * NACC * 8192.0;
-        auto t_start = std::chrono::steady_clock::now();
-        // Actually use hipEventElapsedTime cumulatively
         double elapsed_s = 0.0;
         int step = 0;
         while (elapsed_s < 15.0) {
@@ -407,19 +407,19 @@ int main(int argc, char ** argv) {
         (void)hipDeviceSynchronize();
 
         auto bench_peak = [&](const char * label, double ops_per_wave_iter, auto fn) {
-            float best_ms = 1e9f;
-            for (int r = 0; r < 3; ++r) {
+            float times[5] = {};
+            for (int r = 0; r < 5; ++r) {
                 (void)hipEventRecord(e0);
                 fn();
                 (void)hipEventRecord(e1);
                 (void)hipEventSynchronize(e1);
-                float ms = 0.0f;
-                (void)hipEventElapsedTime(&ms, e0, e1);
-                if (ms < best_ms) best_ms = ms;
+                (void)hipEventElapsedTime(&times[r], e0, e1);
             }
+            std::sort(times, times + 5);
+            float med_ms = times[2];
             double total_ops = (double)GRID * (BLK / 32) * ITERS * ops_per_wave_iter;
-            double tops = total_ops / (best_ms * 1e9);
-            std::printf("E4A %s ms=%.4f tops=%.2f\n", label, best_ms, tops);
+            double tops = total_ops / (med_ms * 1e9);
+            std::printf("E4A %s ms=%.4f tops=%.2f\n", label, med_ms, tops);
         };
 
         // Peak across types (NACC=4 -> ~64-80 VGPRs, high occupancy)
@@ -582,14 +582,14 @@ def main() -> None:
             ["SQC_LDS_BANK_CONFLICT", "SQC_LDS_IDX_ACTIVE", "SQ_INSTS_LDS", "SQ_WAIT_INST_LDS", "SQ_WAVE_CYCLES", "GRBM_COUNT"],
             "k_lds_bw", timeout=90,
         )
-        # Skip warmup (dispatch 0), then every 3 dispatches belong to case i (take last of each 3)
+        # Skip warmup (dispatch 0), then every 5 dispatches belong to case i (take median/last of each 5)
         e3_pmcs_cases = e3_pmcs[1:]
         print("\n=== E3: LDS Bank-Conflict Cost Model (ds_read_b32 / b64 / b128) ===", flush=True)
         print(f"  {'Case':16s} | {'TB/s':>6s} | {'BC/Idx%':>8s} | {'BC/LDS_Inst':>11s} | {'LDS_Wait%':>9s} | {'VGPR':>4s}", flush=True)
         print("  " + "-" * 72, flush=True)
         e3_rows = []
         for i, b in enumerate(e3_bare):
-            pm = e3_pmcs_cases[i * 3 + 2] if (i * 3 + 2) < len(e3_pmcs_cases) else None
+            pm = e3_pmcs_cases[i * 5 + 4] if (i * 5 + 4) < len(e3_pmcs_cases) else None
             c = pm["c"] if pm else {}
             bc = c.get("SQC_LDS_BANK_CONFLICT", 0.0)
             idx_act = max(1.0, c.get("SQC_LDS_IDX_ACTIVE", 0.0))
@@ -611,8 +611,7 @@ def main() -> None:
         # ---- Build & Run E4 (WMMA / SDOT4 / VOPD + Batch Crossover + 15s STAPM) ----
         e4_src = Path(bdir) / "e4_wmma.hip.cpp"
         e4_bin = Path(bdir) / "e4_wmma"
-        # Fix missing <chrono> include cleanly
-        e4_src.write_text("#include <chrono>\n" + E4_SRC)
+        e4_src.write_text(E4_SRC)
         cp4 = subprocess.run([HIPCC, "-O3", "--offload-arch=gfx1151", str(e4_src), "-o", str(e4_bin)], capture_output=True, text=True, timeout=90)
         assert cp4.returncode == 0, f"E4 hipcc failed:\n{cp4.stderr}"
         print("\n[BUILD] E4 WMMA/SDOT4 probe OK", flush=True)
@@ -621,10 +620,10 @@ def main() -> None:
         assert p4.returncode == 0, f"E4a/b failed: {p4.stderr}"
         # Also get exact VGPR/Scratch/Occupancy for every E4a kernel via 1 quick --pmc pass!
         e4a_pmcs = run_pmc_all(e4_bin, ["0"], ["SQ_WAVES", "SQ_WAVE_CYCLES", "SQ_INSTS_VALU", "SQ_INSTS_DUAL_VALU_WAVE32", "GRBM_GUI_ACTIVE"], "k_wmma_peak", timeout=90)
-        # Skip warmup (dispatch 0), every 3 dispatches = 1 case
+        # Skip warmup (dispatch 0), every 5 dispatches = 1 case
         e4a_cases_pmc = e4a_pmcs[1:]
 
-        print("\n=== E4a: Peak WMMA / SDOT4 / VOPD Throughput & VGPR Occupancy Cliff ===", flush=True)
+        print("\n=== E4a: Peak WMMA / SUDOT4 / VOPD Throughput & VGPR Occupancy Cliff ===", flush=True)
         print(f"  {'Kernel':18s} | {'TOPS/TFLOPS':>11s} | {'VGPR':>4s} | {'Scr':>4s} | {'Waves/CU':>8s} | {'DualVALU%':>9s}", flush=True)
         print("  " + "-" * 72, flush=True)
         e4a_rows = []
@@ -633,7 +632,7 @@ def main() -> None:
         for ln in p4.stdout.splitlines():
             m = re.match(r"E4A\s+(\S+)\s+ms=([0-9.]+)\s+tops=([0-9.]+)", ln)
             if m:
-                pm = e4a_cases_pmc[idx4 * 3 + 2] if (idx4 * 3 + 2) < len(e4a_cases_pmc) else None
+                pm = e4a_cases_pmc[idx4 * 5 + 4] if (idx4 * 5 + 4) < len(e4a_cases_pmc) else None
                 idx4 += 1
                 c = pm["c"] if pm else {}
                 w_cu = c.get("SQ_WAVE_CYCLES", 0.0) / max(1.0, c.get("GRBM_GUI_ACTIVE", 1.0)) / 40.0
@@ -684,6 +683,7 @@ def main() -> None:
         report["e4b_gemm_crossover"] = e4b_rows
         report["e4c_wmma_stapm_15s"] = {"soak": soak_rows, "telemetry": telem}
 
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(report, indent=2))
     print(f"\n[SAVED] {OUT_JSON}", flush=True)
 

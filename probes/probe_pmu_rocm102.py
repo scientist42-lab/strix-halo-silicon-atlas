@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Step 3 Comprehensive Live-Silicon PMU Audit on AMD Strix Halo (gfx1151, ROCm 10.2, Linux 7.3.9).
+"""Live-Silicon PMU Audit on AMD Strix Halo (gfx1151, ROCm 10.2, Linux 7.3.9).
 
 Covers:
-  3A) Live GPU idle check + Linux 7.3.9 host/uncore PMU & gpu_metrics_v3_0 audit
-  3B) Complete 255-counter liveness sweep across ALL 13 GPU hardware blocks (12 packed passes)
-      + derived counter inventory + rocprofv3-avail --pc-sampling check
-  3C) Fixed 8-tier memory hierarchy calibration sweep (256 KiB -> 1M -> 2M -> 8M -> 16M -> 48M -> 96M -> 96M_NT)
-      with wall-clock GB/s + exact latency/stall/TLB signatures separating L1 / GL2 / 32 MiB MALL / LPDDR5X
-  3D) ATT/SQTT (--att) deep inspection (exact CSV columns, ISA stall cycles, DB tables)
+  A) Live GPU idle check + Linux 7.3.9 host/uncore PMU & binary gpu_metrics_v3_0 decoder
+  B) Complete 255-counter liveness sweep across ALL 13 GPU hardware blocks (12 packed passes)
+     + derived counter inventory + rocprofv3-avail --pc-sampling check
+  C) Fixed 8-tier memory hierarchy calibration sweep (256 KiB -> 1M -> 2M -> 8M -> 16M -> 64M -> 128M -> 128M_NT)
+     with wall-clock GB/s + exact latency/stall/TLB signatures separating L1 / GL2 / 32 MiB MALL / LPDDR5X
+  D) ATT/SQTT (--att) deep inspection (exact CSV columns, ISA stall cycles, DB tables)
 """
 from __future__ import annotations
 
@@ -120,9 +120,13 @@ def find_amdgpu_card() -> Path | None:
     return None
 
 
+_GPU_METRICS_V3_0 = struct.Struct("<HBB49H2xQIH2x4I45H2x8I4x")
+assert _GPU_METRICS_V3_0.size == 264
+
+
 def decode_gpu_metrics_v3_0(raw: bytes) -> dict[str, Any]:
     """Decode Linux amdgpu struct gpu_metrics_v3_0 (format_revision=3, content_revision=0, 264 bytes).
-    Layout from drivers/gpu/drm/amd/include/kgd_pp_interface.h (struct gpu_metrics_v3_0).
+    Exact LP64 C ABI layout from drivers/gpu/drm/amd/include/kgd_pp_interface.h.
     """
     hdr_sz, fmt_rev, cnt_rev = struct.unpack_from("<HBB", raw, 0)
     info: dict[str, Any] = {
@@ -132,20 +136,59 @@ def decode_gpu_metrics_v3_0(raw: bytes) -> dict[str, Any]:
         "content_revision": cnt_rev,
     }
     if fmt_rev == 3 and cnt_rev == 0 and len(raw) >= 264:
-        # Exact packed layout of gpu_metrics_v3_0 (Linux 6.12..7.3):
-        # 0:  metrics_table_header (H, B, B) -> 4B
-        # 4:  temperature_gfx (H), temperature_soc (H), temperature_core[16] (16H), temperature_skin (H) -> 38B (end 42)
-        # 42: average_gfx_activity (H), average_vcn_activity (H), average_ipu_activity[8] (8H) -> 20B (end 62)
-        # 62: average_core_c0_activity[16] (16H) -> 32B (end 94)
-        # 94: average_dram_reads (H), average_dram_writes (H), average_ipu_reads (H), average_ipu_writes (H) -> 8B (end 102)
-        # 102: system_clock_counter (Q) -> Wait: check alignment (struct gpu_metrics_v3_0 is NOT __packed, it's 8-byte aligned!)
-        # Actually check header on disk if present; let's also parse via amd-smi/rocm-smi if available.
-        pass
-    # Try to find exact struct definition in installed kernel headers for 100% precision
+        u = _GPU_METRICS_V3_0.unpack_from(raw, 0)
+        # Header: u[0..2]; 49x u16: u[3..51]; Q: u[52]; I: u[53]; H: u[54]; 4I: u[55..58]; 45H: u[59..103]; 8I: u[104..111]
+        def u16(v: int) -> int | None:
+            return None if v == 0xFFFF else int(v)
+
+        def u32(v: int) -> int | None:
+            return None if v == 0xFFFFFFFF else int(v)
+
+        def centi_c(v: int) -> float | None:
+            return None if v == 0xFFFF else round(v / 100.0, 2)
+
+        def mw_w(v: int, sentinel: int) -> float | None:
+            return None if v == sentinel else round(v / 1000.0, 3)
+
+        info["decoded_v3_0"] = {
+            "temperature_gfx_c": centi_c(u[3]),
+            "temperature_soc_c": centi_c(u[4]),
+            "temperature_skin_c": centi_c(u[21]),
+            "average_gfx_activity": u16(u[22]),
+            "average_dram_reads": u16(u[48]),
+            "average_dram_writes": u16(u[49]),
+            "average_ipu_reads": u16(u[50]),
+            "average_ipu_writes": u16(u[51]),
+            "system_clock_counter": None if u[52] == 0xFFFFFFFFFFFFFFFF else int(u[52]),
+            "average_socket_power_w": mw_w(u[53], 0xFFFFFFFF),
+            "average_ipu_power_w": mw_w(u[54], 0xFFFF),
+            "average_apu_power_w": mw_w(u[55], 0xFFFFFFFF),
+            "average_gfx_power_w": mw_w(u[56], 0xFFFFFFFF),
+            "average_all_core_power_w": mw_w(u[58], 0xFFFFFFFF),
+            "sys_power_w": mw_w(u[75], 0xFFFF),
+            "stapm_power_limit_w": mw_w(u[76], 0xFFFF),
+            "current_stapm_limit_w": mw_w(u[77], 0xFFFF),
+            "average_gfxclk_mhz": u16(u[78]),
+            "average_socclk_mhz": u16(u[79]),
+            "average_vpeclk_mhz": u16(u[80]),
+            "average_ipuclk_mhz": u16(u[81]),
+            "average_fclk_mhz": u16(u[82]),
+            "average_vclk_mhz": u16(u[83]),
+            "average_uclk_mhz": u16(u[84]),
+            "average_mpipuclk_mhz": u16(u[85]),
+            "throttle_residency": {
+                "prochot": u32(u[104]),
+                "spl": u32(u[105]),
+                "fppt": u32(u[106]),
+                "sppt": u32(u[107]),
+                "thm_core": u32(u[108]),
+                "thm_gfx": u32(u[109]),
+                "thm_soc": u32(u[110]),
+            },
+        }
     hdr_paths = glob.glob("/usr/lib/modules/*/build/drivers/gpu/drm/amd/include/kgd_pp_interface.h")
     if hdr_paths:
         info["kernel_header"] = hdr_paths[0]
-    # Also parse via rocm-smi / amd-smi if available
     for tool, args in [
         ("amd-smi", ["metric", "--json"]),
         ("rocm-smi", ["--showtemp", "--showpower", "--showclocks", "--showuse", "--json"]),
@@ -775,6 +818,7 @@ def main() -> None:
                 print(f"  DB tables ({len(tables)}): {', '.join(tables[:15])}", flush=True)
         report["att_inspection"] = att_info
 
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(report, indent=2))
     print(f"\n[SAVED] {OUT_JSON}", flush=True)
 
