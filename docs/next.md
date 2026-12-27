@@ -27,17 +27,18 @@ On the tested Manjaro install, PCI device `0000:c7:00.1` (`amdxdna`) had no
 the same 32 MiB MALL (`amd_df` `0x005:0x20/0x08`) and measure `gpu_metrics_v3_0`
 `average_ipu_reads`/`writes` against `amd_df`.
 
-## 3. Run multi-rep long-generation `DPM` sweeps (`tg512`, `r >= 5`)
+## 3. Repeat AB/BA `DPM` sweeps on a headless console
 
 In [Findings, Section 10](findings.md#10-does-pinning-dpmhigh-improve-throughput-and-at-what-power-cost),
-the interleaved AB/BA sweep established that `DPM=high` slows prefill and adds
-+18 to +23 W idle draw while stabilizing short decode bursts (`tg64`/`tg16`).
-However, `NemoChonk-95B` ran `r = 1` per arm (showing single-run jitter) and
-`gpu_metrics_v3_0` carries a ~1 to 2 s SMU rolling-average window.
+the settled AB/BA sweep (4.5 s microbenchmarks, `Nemotron-30B pp2048x4 / tg256x3`,
+`NemoChonk-95B pp512x3 / tg64x3`, 1.5 s SMU head-trim, settled idle gate) showed
+steady-state decode and microbenchmarks match within 0.3% between `auto` and
+`high`, while long prefill gained +1.5% on 30B at equal socket power. Background
+desktop activity still perturbed socket wattage on individual arms (`30B A2`
+decode and `B2` idle at `act = 2%`).
 
-**Next step.** Repeat AB/BA with longer steady-state decode bursts (`tg512`,
-`r = 5`) and cold-DRAM multi-layer GEMM sweeps to measure steady-state `tok/J`
-without SMU ramp lag.
+**Next step.** Repeat `probes/probe_dpm_abba.py` from a headless TTY without a
+desktop compositor to tighten per-arm `tok/J` bounds.
 
 ## 4. Submit and track upstream ROCm fixes
 

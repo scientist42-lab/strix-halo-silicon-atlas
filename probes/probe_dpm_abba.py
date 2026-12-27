@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Open #1 Probe: Interleaved AB/BA (auto, high, high, auto) DPM power-vs-throughput sweep on gfx1151.
+"""Open #1 Probe: Settled interleaved AB/BA (auto, high, high, auto) DPM sweep on gfx1151.
 
-Always restores /sys/class/drm/card*/device/power_dpm_force_performance_level to 'auto' in a finally block.
-Samples 264-byte binary gpu_metrics_v3_0 at 20 Hz (zero sudo) alongside:
-  1) Standalone HIP microbenchmarks (16 MiB MALL read, 128 MiB DRAM read, BF16 WMMA compute)
-  2) Optional llama-bench workloads when ATLAS_LLAMA_BENCH and ATLAS_DPM_MODELS are set
-     (format: ATLAS_DPM_MODELS="label:path:pp:tg:reps;...").
+Controls for SMU rolling-average lag (~1-2 s in gpu_metrics_v3_0) and post-load heat:
+  1) Before every arm (A1, B1, B2, A2), waits >=5 s until gfx_act_pct <= 3% continuously,
+     then averages 3.0 s (60 samples at 20 Hz) of true settled idle telemetry.
+  2) Runs standalone HIP microbenchmarks (16 MiB MALL, 128 MiB DRAM, BF16 WMMA) for ~4.5 s
+     continuous steady-state load, trims the first 1.5 s of active samples, and averages
+     only steady active samples (gfx_act_pct >= 50%).
+  3) Optional multi-rep llama-bench workloads via ATLAS_LLAMA_BENCH and ATLAS_DPM_MODELS
+     (format: "label:path:pp:pp_reps:tg:tg_reps;..."), recording avg_ts, stddev_ts, and
+     trimmed steady-state telemetry. Always restores DPM to its initial setting in finally.
 """
 from __future__ import annotations
 
 import glob
 import json
 import os
-import re
 import statistics
 import struct
 import subprocess
@@ -33,12 +36,19 @@ ENV.update({"HSA_ENABLE_COREDUMP": "0", "ROCR_VISIBLE_DEVICES": "0", "HIP_VISIBL
 MICRO_SRC = r"""
 #include <hip/hip_runtime.h>
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
 
 typedef short s16x16 __attribute__((ext_vector_type(16)));
 typedef float f32x8 __attribute__((ext_vector_type(8)));
+
+static __device__ __forceinline__ float wave_reduce_sum(float v) {
+    #pragma unroll
+    for (int off = 16; off > 0; off >>= 1) v += __shfl_xor(v, off);
+    return v;
+}
 
 __global__ void k_read(const float4 * __restrict__ src, float * __restrict__ out, size_t n4, int loops) {
     size_t tid = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
@@ -51,7 +61,8 @@ __global__ void k_read(const float4 * __restrict__ src, float * __restrict__ out
         }
         asm volatile("" : "+v"(acc));
     }
-    if (tid == 0) out[0] = acc;
+    acc = wave_reduce_sum(acc);
+    if ((threadIdx.x & 31) == 0) out[(blockIdx.x * (blockDim.x >> 5)) + (threadIdx.x >> 5)] = acc;
 }
 
 __global__ void k_wmma_bf16(float * __restrict__ out, int iters) {
@@ -64,16 +75,19 @@ __global__ void k_wmma_bf16(float * __restrict__ out, int iters) {
         c2 = __builtin_amdgcn_wmma_f32_16x16x16_bf16_w32(a, b, c2);
         c3 = __builtin_amdgcn_wmma_f32_16x16x16_bf16_w32(a, b, c3);
     }
-    if (threadIdx.x == 0 && blockIdx.x == 0) out[0] = c0[0] + c1[0] + c2[0] + c3[0];
+    if ((threadIdx.x & 31) == 0) {
+        out[(blockIdx.x * (blockDim.x >> 5)) + (threadIdx.x >> 5)] = c0[0] + c1[0] + c2[0] + c3[0];
+    }
 }
 
 int main(int argc, char ** argv) {
-    int mode = (argc > 1) ? atoi(argv[1]) : 0; // 0=16M_MALL, 1=128M_DRAM, 2=WMMA_BF16
+    int mode = (argc > 1) ? atoi(argv[1]) : 0;      // 0=16M_MALL, 1=128M_DRAM, 2=WMMA_BF16
+    double target_s = (argc > 2) ? atof(argv[2]) : 4.5;
     float4 * d_buf = nullptr;
     float * d_out = nullptr;
     size_t bytes = (mode == 0) ? (16ULL << 20) : (128ULL << 20);
     if (mode < 2 && hipMalloc(&d_buf, bytes) != hipSuccess) return 2;
-    if (hipMalloc(&d_out, 64) != hipSuccess) return 2;
+    if (hipMalloc(&d_out, 640 * 8 * sizeof(float)) != hipSuccess) return 2;
     if (mode < 2) (void)hipMemset(d_buf, 0x3f, bytes);
     (void)hipDeviceSynchronize();
 
@@ -81,34 +95,38 @@ int main(int argc, char ** argv) {
     (void)hipEventCreate(&e0);
     (void)hipEventCreate(&e1);
 
-    // Run ~1.2 s steady-state bursts so 20 Hz gpu_metrics captures steady-state clocks and power
-    const int reps = (mode == 1) ? 40 : 25;
+    auto launch_one = [&]() {
+        if (mode == 0) k_read<<<320, 256>>>(d_buf, d_out, bytes / 16, 120);        // ~1.92 GiB/call (~2 ms)
+        else if (mode == 1) k_read<<<320, 256>>>(d_buf, d_out, bytes / 16, 16);   // ~2.0 GiB/call (~9 ms)
+        else k_wmma_bf16<<<640, 256>>>(d_out, 4096);                              // ~12.5 ms/call
+    };
+
+    auto t_start = std::chrono::steady_clock::now();
+    // 0.5 s warmup before collecting steady-state throughput samples (sync each call so queue does not back up)
+    while (std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count() < 0.5) {
+        launch_one();
+        (void)hipDeviceSynchronize();
+    }
+
     std::vector<double> vals;
-    for (int r = 0; r < reps + 4; ++r) {
+    auto t_meas = std::chrono::steady_clock::now();
+    while (std::chrono::duration<double>(std::chrono::steady_clock::now() - t_meas).count() < target_s) {
         (void)hipEventRecord(e0);
-        if (mode == 0) {
-            k_read<<<320, 256>>>(d_buf, d_out, bytes / 16, 40);
-        } else if (mode == 1) {
-            k_read<<<320, 256>>>(d_buf, d_out, bytes / 16, 4);
-        } else {
-            k_wmma_bf16<<<640, 256>>>(d_out, 2048);
-        }
+        launch_one();
         (void)hipEventRecord(e1);
         (void)hipEventSynchronize(e1);
         float ms = 0.0f;
         (void)hipEventElapsedTime(&ms, e0, e1);
-        if (r >= 4) {
-            if (mode == 0) vals.push_back((double)(bytes * 40ULL) / (ms * 1e6));
-            else if (mode == 1) vals.push_back((double)(bytes * 4ULL) / (ms * 1e6));
-            else {
-                double flops = 640.0 * 8.0 * 4.0 * 2048.0 * 8192.0;
-                vals.push_back(flops / (ms * 1e9));
-            }
+        if (mode == 0) vals.push_back((double)(bytes * 120ULL) / (ms * 1e6));
+        else if (mode == 1) vals.push_back((double)(bytes * 16ULL) / (ms * 1e6));
+        else {
+            double flops = 640.0 * 8.0 * 4.0 * 4096.0 * 8192.0;
+            vals.push_back(flops / (ms * 1e9));
         }
     }
     std::sort(vals.begin(), vals.end());
-    std::printf("MICRO mode=%d median=%.2f min=%.2f max=%.2f\n",
-                mode, vals[vals.size() / 2], vals.front(), vals.back());
+    std::printf("MICRO mode=%d n_iters=%zu median=%.2f min=%.2f max=%.2f\n",
+                mode, vals.size(), vals[vals.size() / 2], vals.front(), vals.back());
     (void)hipEventDestroy(e0); (void)hipEventDestroy(e1);
     if (d_buf) (void)hipFree(d_buf);
     (void)hipFree(d_out);
@@ -139,7 +157,54 @@ def read_gpu_metrics_v3_0(dev: Path) -> dict[str, float]:
     }
 
 
-def sample_while(dev: Path, fn) -> tuple[Any, dict[str, float]]:
+def summarize_samples(samples: list[dict[str, float]], trim_head: int = 0, trim_tail: int = 0) -> dict[str, Any]:
+    if not samples:
+        return {}
+    if len(samples) > trim_head + trim_tail + 3:
+        used = samples[trim_head : len(samples) - trim_tail if trim_tail else len(samples)]
+    else:
+        used = samples
+    return {
+        "n_used_samples": len(used),
+        "gfx_act_pct": round(statistics.mean(s["gfx_act_pct"] for s in used), 1),
+        "gfxclk_mhz": round(statistics.mean(s["gfxclk_mhz"] for s in used), 1),
+        "fclk_mhz": round(statistics.mean(s["fclk_mhz"] for s in used), 1),
+        "uclk_mhz": round(statistics.mean(s["uclk_mhz"] for s in used), 1),
+        "socket_power_w": round(statistics.mean(s["socket_power_w"] for s in used), 2),
+        "gfx_power_w": round(statistics.mean(s["gfx_power_w"] for s in used), 2),
+        "temp_gfx_c": round(statistics.mean(s["temp_gfx_c"] for s in used), 1),
+    }
+
+
+def measure_settled_idle(dev: Path, min_wait_s: float = 5.0, max_wait_s: float = 16.0) -> dict[str, Any]:
+    """Wait until SMU rolling gfx_act_pct <= 3% continuously, then sample 3.0 s (60 samples at 20 Hz)."""
+    t0 = time.monotonic()
+    calm_streak = 0
+    while True:
+        elapsed = time.monotonic() - t0
+        m = read_gpu_metrics_v3_0(dev)
+        if m["gfx_act_pct"] <= 3.0:
+            calm_streak += 1
+        else:
+            calm_streak = 0
+        if elapsed >= min_wait_s and calm_streak >= 10:
+            break
+        if elapsed >= max_wait_s:
+            break
+        time.sleep(0.1)
+
+    samples: list[dict[str, float]] = []
+    for _ in range(60):
+        samples.append(read_gpu_metrics_v3_0(dev))
+        time.sleep(0.05)
+    summary = summarize_samples(samples)
+    summary["settle_wait_s"] = round(time.monotonic() - t0, 1)
+    return summary
+
+
+def sample_while(
+    dev: Path, fn, active_thresh_pct: float = 50.0, trim_head_active: int = 30, trim_tail_active: int = 2
+) -> tuple[Any, dict[str, Any]]:
     samples: list[dict[str, float]] = []
     stop = threading.Event()
 
@@ -159,21 +224,13 @@ def sample_while(dev: Path, fn) -> tuple[Any, dict[str, float]]:
         stop.set()
         t.join(timeout=2.0)
 
-    # Filter to active GPU samples when available (ignores model-load idle time in llama-bench)
-    active = [s for s in samples if s["gfx_act_pct"] >= 20.0]
-    used = active if len(active) >= 3 else samples
-    if not used:
-        return res, {}
-    return res, {
-        "n_samples": len(samples),
-        "n_active_samples": len(active),
-        "gfxclk_mhz": round(statistics.mean(s["gfxclk_mhz"] for s in used), 1),
-        "fclk_mhz": round(statistics.mean(s["fclk_mhz"] for s in used), 1),
-        "uclk_mhz": round(statistics.mean(s["uclk_mhz"] for s in used), 1),
-        "socket_power_w": round(statistics.mean(s["socket_power_w"] for s in used), 2),
-        "gfx_power_w": round(statistics.mean(s["gfx_power_w"] for s in used), 2),
-        "temp_gfx_c": round(statistics.mean(s["temp_gfx_c"] for s in used), 1),
-    }
+    active = [s for s in samples if s["gfx_act_pct"] >= active_thresh_pct]
+    if len(active) < 5:
+        active = [s for s in samples if s["gfx_act_pct"] >= 20.0]
+    summary = summarize_samples(active, trim_head=trim_head_active, trim_tail=trim_tail_active) if active else summarize_samples(samples)
+    summary["n_total_samples"] = len(samples)
+    summary["n_active_samples"] = len(active)
+    return res, summary
 
 
 def set_dpm(dev: Path, level: str) -> str:
@@ -196,8 +253,10 @@ def run_llama_bench_phase(llama_bench: str, model_path: str, pp: int, tg: int, r
     for row in data:
         if row.get("n_prompt", 0) > 0 and row.get("n_gen", 0) == 0:
             res["pp_tps"] = round(float(row["avg_ts"]), 2)
+            res["pp_std"] = round(float(row.get("stddev_ts", 0.0)), 2)
         elif row.get("n_gen", 0) > 0 and row.get("n_prompt", 0) == 0:
             res["tg_tps"] = round(float(row["avg_ts"]), 2)
+            res["tg_std"] = round(float(row.get("stddev_ts", 0.0)), 2)
     return res
 
 
@@ -207,18 +266,18 @@ def main() -> None:
     orig_dpm = (dev / "power_dpm_force_performance_level").read_text(encoding="utf-8").strip()
     arms = [("A1", "auto"), ("B1", "high"), ("B2", "high"), ("A2", "auto")]
 
-    # Parse optional LLM workloads: label:path:pp:tg:reps
+    # Format: label:path:pp:pp_reps:tg:tg_reps;...
     llama_bench = os.environ.get("ATLAS_LLAMA_BENCH", "").strip()
     models_spec = os.environ.get("ATLAS_DPM_MODELS", "").strip()
-    llm_jobs: list[tuple[str, str, int, int, int]] = []
+    llm_jobs: list[tuple[str, str, int, int, int, int]] = []
     if llama_bench and models_spec and Path(llama_bench).is_file():
         for item in models_spec.split(";"):
             item = item.strip()
             if not item:
                 continue
-            lbl, mpath, pp_s, tg_s, rep_s = item.split(":")
+            lbl, mpath, pp_s, ppr_s, tg_s, tgr_s = item.split(":")
             if Path(mpath).is_file():
-                llm_jobs.append((lbl, mpath, int(pp_s), int(tg_s), int(rep_s)))
+                llm_jobs.append((lbl, mpath, int(pp_s), int(ppr_s), int(tg_s), int(tgr_s)))
 
     micro_rows: list[dict[str, Any]] = []
     llm_rows: list[dict[str, Any]] = []
@@ -234,11 +293,15 @@ def main() -> None:
             for arm_id, dpm_level in arms:
                 applied = set_dpm(dev, dpm_level)
                 assert applied == dpm_level, f"Failed to set DPM={dpm_level}, read back '{applied}'"
-                time.sleep(0.5)
-                idle_m = read_gpu_metrics_v3_0(dev)
+                idle_m = measure_settled_idle(dev)
                 idle_rows.append({"arm": arm_id, "dpm": dpm_level, **idle_m})
-                print(f"\n=== ARM {arm_id} (DPM={applied}) idle: gfx={idle_m['gfxclk_mhz']:.0f}MHz "
-                      f"fclk={idle_m['fclk_mhz']:.0f}MHz sock={idle_m['socket_power_w']:.1f}W ===")
+                print(
+                    f"\n=== ARM {arm_id} (DPM={applied}) settled idle ({idle_m['settle_wait_s']}s wait, "
+                    f"act={idle_m['gfx_act_pct']}%): gfx={idle_m['gfxclk_mhz']:.0f}MHz "
+                    f"fclk={idle_m['fclk_mhz']:.0f}MHz sock={idle_m['socket_power_w']:.2f}W "
+                    f"gfxP={idle_m['gfx_power_w']:.2f}W T={idle_m['temp_gfx_c']:.1f}C ===",
+                    flush=True,
+                )
 
                 for mode, mname, unit in [
                     (0, "read_16m_mall", "GB/s"),
@@ -247,7 +310,10 @@ def main() -> None:
                 ]:
                     out_s, telem = sample_while(
                         dev,
-                        lambda m=mode: subprocess.check_output([str(exe), str(m)], text=True, env=ENV),
+                        lambda m=mode: subprocess.check_output([str(exe), str(m), "4.5"], text=True, env=ENV),
+                        active_thresh_pct=60.0,
+                        trim_head_active=30,
+                        trim_tail_active=2,
                     )
                     kv = dict(p.split("=", 1) for p in out_s.strip().split()[1:] if "=" in p)
                     med = float(kv["median"])
@@ -256,23 +322,34 @@ def main() -> None:
                         "dpm": dpm_level,
                         "workload": mname,
                         "unit": unit,
+                        "n_iters": int(kv["n_iters"]),
                         "median": med,
                         "min": float(kv["min"]),
                         "max": float(kv["max"]),
                         **telem,
                     }
                     micro_rows.append(row)
-                    print(f"  {mname:15s}: {med:7.2f} {unit:6s} | gfx={telem.get('gfxclk_mhz',0):6.1f}MHz "
-                          f"fclk={telem.get('fclk_mhz',0):6.1f}MHz sock={telem.get('socket_power_w',0):5.1f}W "
-                          f"gfxP={telem.get('gfx_power_w',0):5.1f}W T={telem.get('temp_gfx_c',0):4.1f}C")
+                    print(
+                        f"  {mname:15s}: {med:7.2f} {unit:6s} | n={telem.get('n_used_samples',0):2d}/{telem.get('n_active_samples',0):2d} "
+                        f"gfx={telem.get('gfxclk_mhz',0):6.1f}MHz fclk={telem.get('fclk_mhz',0):6.1f}MHz "
+                        f"sock={telem.get('socket_power_w',0):5.2f}W gfxP={telem.get('gfx_power_w',0):5.2f}W T={telem.get('temp_gfx_c',0):4.1f}C",
+                        flush=True,
+                    )
 
-                for lbl, mpath, pp, tg, reps in llm_jobs:
-                    # Run pp and tg as separate llama-bench invocations so active telemetry matches each phase cleanly
+                for lbl, mpath, pp, ppr, tg, tgr in llm_jobs:
                     pp_res, pp_tel = sample_while(
-                        dev, lambda p=mpath, n=pp, r=reps: run_llama_bench_phase(llama_bench, p, n, 0, r)
+                        dev,
+                        lambda p=mpath, n=pp, r=ppr: run_llama_bench_phase(llama_bench, p, n, 0, r),
+                        active_thresh_pct=50.0,
+                        trim_head_active=25,
+                        trim_tail_active=2,
                     )
                     tg_res, tg_tel = sample_while(
-                        dev, lambda p=mpath, n=tg, r=reps: run_llama_bench_phase(llama_bench, p, 0, n, r)
+                        dev,
+                        lambda p=mpath, n=tg, r=tgr: run_llama_bench_phase(llama_bench, p, 0, n, r),
+                        active_thresh_pct=50.0,
+                        trim_head_active=30,
+                        trim_tail_active=2,
                     )
                     pp_tps = pp_res.get("pp_tps", 0.0)
                     tg_tps = tg_res.get("tg_tps", 0.0)
@@ -283,31 +360,40 @@ def main() -> None:
                         "dpm": dpm_level,
                         "model": lbl,
                         "pp_tokens": pp,
+                        "pp_reps": ppr,
                         "tg_tokens": tg,
-                        "reps": reps,
+                        "tg_reps": tgr,
                         "pp_tps": pp_tps,
+                        "pp_std": pp_res.get("pp_std", 0.0),
                         "pp_tok_per_j": round(pp_tps / pp_w, 3) if pp_w > 0 else 0.0,
                         "pp_telem": pp_tel,
                         "tg_tps": tg_tps,
+                        "tg_std": tg_res.get("tg_std", 0.0),
                         "tg_tok_per_j": round(tg_tps / tg_w, 3) if tg_w > 0 else 0.0,
                         "tg_telem": tg_tel,
                     }
                     llm_rows.append(row)
-                    print(f"  LLM {lbl:20s}: pp{pp}={pp_tps:7.2f} t/s ({pp_w:5.1f}W, {pp_tel.get('gfxclk_mhz',0):6.0f}MHz) | "
-                          f"tg{tg}={tg_tps:6.2f} t/s ({tg_w:5.1f}W, {tg_tel.get('gfxclk_mhz',0):6.0f}MHz)")
+                    print(
+                        f"  LLM {lbl:28s}: pp{pp}x{ppr}={pp_tps:7.2f}+-{row['pp_std']:4.1f} t/s "
+                        f"({pp_w:5.1f}W, {pp_tel.get('gfxclk_mhz',0):5.0f}MHz, n={pp_tel.get('n_used_samples',0)}/{pp_tel.get('n_active_samples',0)}) | "
+                        f"tg{tg}x{tgr}={tg_tps:6.2f}+-{row['tg_std']:4.2f} t/s "
+                        f"({tg_w:5.1f}W, {tg_tel.get('gfxclk_mhz',0):5.0f}MHz, n={tg_tel.get('n_used_samples',0)}/{tg_tel.get('n_active_samples',0)})",
+                        flush=True,
+                    )
         finally:
             restored = set_dpm(dev, orig_dpm or "auto")
-            print(f"\nRestored power_dpm_force_performance_level={restored}")
+            print(f"\nRestored power_dpm_force_performance_level={restored}", flush=True)
 
     payload = {
         "order": [a[0] for a in arms],
         "initial_dpm": orig_dpm,
+        "methodology": "Settled idle (>=5 s wait until gfx_act<=3%, 60x 20 Hz samples); 4.5 s steady-state microbenchmarks + multi-rep LLM bursts with 1.5 s active SMU head-trim.",
         "idle_samples": idle_rows,
         "microbenchmarks": micro_rows,
         "llm_workloads": llm_rows,
     }
     OUT_JSON.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(f"Wrote {OUT_JSON}")
+    print(f"Wrote {OUT_JSON}", flush=True)
 
 
 if __name__ == "__main__":

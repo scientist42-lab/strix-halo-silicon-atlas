@@ -99,7 +99,7 @@ class MeasurementTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Negative control"):
             meas.table_tiled_gemm(b2)
 
-    def test_dpm_abba_rejects_reordered_arms_or_wrong_tok_per_j(self):
+    def test_dpm_abba_rejects_reordered_arms_unsettled_idle_or_wrong_tok_per_j(self):
         dpm = json.loads((ROOT / "results" / "dpm_abba_sweep.json").read_text(encoding="utf-8"))
         b1 = copy.deepcopy(dpm)
         b1["order"] = ["A1", "A2", "B1", "B2"]
@@ -109,6 +109,10 @@ class MeasurementTests(unittest.TestCase):
         b2["llm_workloads"][0]["tg_tok_per_j"] = 9.999
         with self.assertRaisesRegex(ValueError, "tok/J mismatch"):
             meas.table_dpm_abba(b2)
+        b3 = copy.deepcopy(dpm)
+        b3["idle_samples"][1]["gfx_act_pct"] = 18.0
+        with self.assertRaisesRegex(ValueError, "Unsettled idle"):
+            meas.table_dpm_abba(b3)
 
     def test_counter_catalog_matches_raw_audit(self):
         audit = json.loads((ROOT / "results" / "pmu_rocm102_audit.json").read_text(encoding="utf-8"))

@@ -393,6 +393,12 @@ def table_tiled_gemm(data: dict) -> str:
 def table_dpm_abba(data: dict) -> str:
     if data.get("order") != ["A1", "B1", "B2", "A2"]:
         raise ValueError(f"Expected AB/BA order A1,B1,B2,A2, got {data.get('order')}")
+    for idle in data["idle_samples"]:
+        if float(idle["gfx_act_pct"]) > 5.0:
+            raise ValueError(f"Unsettled idle sample in {idle['arm']}: gfx_act_pct={idle['gfx_act_pct']}")
+    for m in data["microbenchmarks"]:
+        if int(m["n_used_samples"]) < 40 or float(m["gfxclk_mhz"]) < 2800.0:
+            raise ValueError(f"Unsettled microbenchmark telemetry in {m['arm']} {m['workload']}")
     rows = data["llm_workloads"]
     if len(rows) != 8:
         raise ValueError(f"Expected 8 LLM AB/BA rows (4 arms x 2 models), found {len(rows)}")
@@ -404,7 +410,7 @@ def table_dpm_abba(data: dict) -> str:
         sub = [r for r in rows if r["model"] == model]
         if [r["arm"] for r in sub] != ["A1", "B1", "B2", "A2"]:
             raise ValueError(f"Incomplete AB/BA arms for {model}")
-        short = "Nemotron-30B-A3B (`pp512`/`tg64`)" if "30B" in model else "NemoChonk-95B-A7B (`pp128`/`tg16`)"
+        short = "Nemotron-30B-A3B (`pp2048`/`tg256`)" if "30B" in model else "NemoChonk-95B-A7B (`pp512`/`tg64`)"
         for r in sub:
             pp_t = r["pp_telem"]
             tg_t = r["tg_telem"]

@@ -576,62 +576,71 @@ and should not be extrapolated to graph-enabled dispatch overhead.
 
 ## 10. Does pinning `DPM=high` improve throughput, and at what power cost?
 
-**Status.** **Observed** in an interleaved AB/BA run (`A1=auto`, `B1=high`,
-`B2=high`, `A2=auto`) on the tested workstation (`power_dpm_force_performance_level`
-restored to `auto` on exit).
+**Status.** **Observed** in a settled, interleaved AB/BA run (`A1=auto`,
+`B1=high`, `B2=high`, `A2=auto`) on the tested workstation
+(`power_dpm_force_performance_level` restored to `auto` on exit).
 
-**Controls.** Interleaving `auto, high, high, auto` controls for thermal drift
-and page-cache warming. Standalone sustained HIP microbenchmarks (`read_16m_mall`,
-`read_128m_dram`, `wmma_bf16`) served as steady-state GPU controls alongside
-two real MoE LLM workloads (`Nemotron-30B-A3B-IQ4_NL_M`, 18.9 GB, `r = 2`, and
-`NemoChonk-95B-A7B-UD-Q4_K_XL`, 49.7 GiB, `r = 1`), sampled at 20 Hz via
-264-byte `gpu_metrics_v3_0`.
+**Controls.** Before every arm, the probe waits at least 5 s until SMU
+`gfx_act_pct <= 3%` continuously, then averages 60 samples (3.0 s at 20 Hz) of
+true settled idle. Sustained HIP microbenchmarks (`read_16m_mall`,
+`read_128m_dram`, `wmma_bf16`) run for 4.5 s after a 0.5 s synced warmup, and
+multi-rep `llama-bench` workloads (`Nemotron-30B-A3B` `pp2048 x 4` /
+`tg256 x 3`; `NemoChonk-95B-A7B` `pp512 x 3` / `tg64 x 3`) filter telemetry to
+active GPU samples (`gfx_act_pct >= 50%`) with the first 1.25 to 1.5 s of each
+burst trimmed to remove the SMU rolling-average lag.
 
 **Result.**
 
-- **Idle power:** `DPM=auto` idles at 719 MHz GFX / 1654 MHz FCLK and 29.4 W
-  socket power (`A1`); `DPM=high` pins 2900 MHz GFX / 2000 MHz FCLK and raises
-  idle socket power to 47.3 to 52.3 W (**+17.9 to +22.9 W**).
-- **Sustained HIP microbenchmarks (no benefit from `DPM=high`):**
-  `read_16m_mall` stays at 998.10 / 998.27 GB/s (`auto`) vs. 998.39 / 998.10
-  GB/s (`high`); `read_128m_dram` at 237.17 / 235.20 vs. 235.63 / 232.60 GB/s;
-  `wmma_bf16` at 55.13 / 55.07 vs. 54.91 / 54.89 TFLOPS. Under steady load,
-  `DPM=auto` ramps to full clock without throttling throughput.
-- **LLM prefill and decode (`llama-bench`, ROCm 10.2):**
+- **True settled idle power (`gfx_act <= 2%`):** At true idle (`act = 0.0..1.4%`),
+  `DPM=auto` settles to 604 to 685 MHz GFX / 1662 to 1675 MHz FCLK at 22.7 to
+  23.7 W socket (`0.04` to `1.54 W` GFX rail). At `0.2%` activity (`B1`),
+  `DPM=high` clock-gates the shaders even while reporting 2899 MHz / 2000 MHz
+  and idles at **20.6 W socket / 1.58 W GFX** (indistinguishable from `auto`).
+  When light desktop GPU wakeups raise activity to `2.0%` (`B2`), forced 2900
+  MHz raises socket draw to 37.8 W (`7.60 W` GFX). An earlier un-settled run
+  sampled 0.5 s after load (`act = 16..18%`) and overstated the idle delta.
+- **Sustained HIP microbenchmarks (`n = 48..68` steady samples, no gain from
+  `DPM=high`):**
+  - `read_16m_mall`: 1012.44 / 1012.46 GB/s (`auto`, 2826..2827 MHz) vs.
+    1012.38 / 1012.40 GB/s (`high`, 2900 MHz).
+  - `read_128m_dram`: 237.20 / 229.83 GB/s (`auto`, 2892..2893 MHz) vs.
+    235.10 / 231.33 GB/s (`high`, 2900 MHz).
+  - `wmma_bf16`: 54.89 / 54.91 TFLOPS (`auto`, 2893 MHz GFX, FCLK throttled
+    down to 1695..1929 MHz) vs. 54.89 / 54.88 TFLOPS (`high`, 2900 MHz GFX /
+    2000 MHz FCLK).
+- **Steady-state multi-rep LLM workloads (`llama-bench`, ROCm 10.2):**
 
 | Model | Arm | DPM | Prefill (t/s) | Prefill power (W) | Prefill GFX (MHz) | Decode (t/s) | Decode power (W) | Decode GFX (MHz) | Decode (tok/J) |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Nemotron-30B-A3B (`pp512`/`tg64`) | A1 | `auto` | 2331.95 | 50.2 | 1708 | 60.24 | 79.5 | 2474 | 0.757 |
-| Nemotron-30B-A3B (`pp512`/`tg64`) | B1 | `high` | 2297.33 | 66.8 | 2790 | 65.07 | 86.4 | 2877 | 0.753 |
-| Nemotron-30B-A3B (`pp512`/`tg64`) | B2 | `high` | 2238.19 | 72.1 | 2871 | 65.17 | 85.0 | 2878 | 0.767 |
-| Nemotron-30B-A3B (`pp512`/`tg64`) | A2 | `auto` | 2329.10 | 67.4 | 1791 | 64.80 | 79.4 | 2343 | 0.816 |
-| NemoChonk-95B-A7B (`pp128`/`tg16`) | A1 | `auto` | 705.95 | 52.4 | 1726 | 32.13 | 65.6 | 2042 | 0.490 |
-| NemoChonk-95B-A7B (`pp128`/`tg16`) | B1 | `high` | 689.49 | 71.2 | 2898 | 32.03 | 64.9 | 2899 | 0.493 |
-| NemoChonk-95B-A7B (`pp128`/`tg16`) | B2 | `high` | 471.72 | 69.1 | 2899 | 33.18 | 55.8 | 2900 | 0.595 |
-| NemoChonk-95B-A7B (`pp128`/`tg16`) | A2 | `auto` | 707.03 | 61.4 | 1748 | 26.24 | 58.1 | 1905 | 0.452 |
+| Nemotron-30B-A3B (`pp2048`/`tg256`) | A1 | `auto` | 2316.21 | 146.5 | 2667 | 65.99 | 87.3 | 2856 | 0.756 |
+| Nemotron-30B-A3B (`pp2048`/`tg256`) | B1 | `high` | 2327.54 | 145.3 | 2746 | 64.69 | 105.8 | 2897 | 0.611 |
+| Nemotron-30B-A3B (`pp2048`/`tg256`) | B2 | `high` | 2347.14 | 147.3 | 2774 | 65.84 | 92.8 | 2898 | 0.710 |
+| Nemotron-30B-A3B (`pp2048`/`tg256`) | A2 | `auto` | 2287.89 | 147.9 | 2594 | 60.89 | 120.6 | 2848 | 0.505 |
+| NemoChonk-95B-A7B (`pp512`/`tg64`) | A1 | `auto` | 1207.21 | 119.6 | 2609 | 33.86 | 85.3 | 2856 | 0.397 |
+| NemoChonk-95B-A7B (`pp512`/`tg64`) | B1 | `high` | 1167.88 | 127.0 | 2861 | 33.57 | 94.7 | 2900 | 0.355 |
+| NemoChonk-95B-A7B (`pp512`/`tg64`) | B2 | `high` | 1215.66 | 122.5 | 2878 | 34.13 | 80.9 | 2900 | 0.422 |
+| NemoChonk-95B-A7B (`pp512`/`tg64`) | A2 | `auto` | 991.64 | 131.7 | 2335 | 33.65 | 92.9 | 2864 | 0.362 |
 
-1. **Prefill is slower under `DPM=high` while drawing more power.** On
-   `Nemotron-30B-A3B`, `DPM=auto` averages 2330.5 t/s at 58.8 W versus 2267.8
-   t/s (**-2.7%**) at 69.5 W (**+10.7 W**) under `DPM=high`. On `NemoChonk-95B`,
-   `DPM=auto` holds 706.0 / 707.0 t/s at 52.4 / 61.4 W while `DPM=high` drops
-   to 689.5 t/s (`B1`) and 471.7 t/s (`B2`) at ~70 W.
-2. **Short decode bursts gain stability under `DPM=high`.** On
-   `Nemotron-30B-A3B` `tg64`, `DPM=high` holds 65.07 / 65.17 t/s (0.10 t/s
-   spread) versus 60.24 / 64.80 t/s under `DPM=auto` (**+4.2%** mean, removing
-   the cold-start ramp penalty seen in `A1`) at +6.2 W load power (79.5 W vs.
-   85.7 W, slightly lower decode efficiency: 0.760 vs. 0.787 tok/J). On
-   `NemoChonk-95B` `tg16`, `DPM=high` holds 32.03 / 33.18 t/s vs. 32.13 / 26.24
-   t/s under `DPM=auto` (+11.7% mean).
+1. **Steady-state decode is effectively identical under `auto` and `high`.**
+   On `NemoChonk-95B` `tg64 x 3` (`±0.10..0.25 t/s` per arm), `auto` averages
+   33.76 t/s (89.1 W, 2856..2864 MHz) versus 33.85 t/s (**+0.3%**, 87.8 W, 2900
+   MHz) under `high`. On `Nemotron-30B` `tg256 x 3`, the cleanest arms match
+   within 0.2% (`A1 auto = 65.99 ± 0.07` at 87.3 W vs. `B2 high = 65.84 ± 0.01`
+   at 92.8 W), showing `auto` ramps to 2850+ MHz on its own during sustained
+   generation.
+2. **Long prefill sees a small clock-hold gain under `high` at similar socket
+   power.** On `Nemotron-30B` `pp2048 x 4`, `high` holds 2746..2774 MHz vs.
+   `auto` 2594..2667 MHz and averages 2337.3 t/s vs. 2302.1 t/s (**+1.5%**) at
+   the same 146..147 W socket power. On `NemoChonk-95B` `pp512 x 3`, the best
+   arms are within 0.7% (`1215.7` vs. `1207.2 t/s`), while `high` avoids `A2`'s
+   2335 MHz dip (`991.6 ± 111.3 t/s`).
 
 **Rerun.** `python3 probes/probe_dpm_abba.py` (set `ATLAS_LLAMA_BENCH` and
 `ATLAS_DPM_MODELS` to include `llama-bench` models). Data:
 [`results/dpm_abba_sweep.json`](../results/dpm_abba_sweep.json).
 
-**Limits.** Two caveats apply to the telemetry and 95B rows: (1) `gpu_metrics_v3_0`
-`average_gfxclk_frequency` and `average_socket_power` are SMU rolling averages
-with a ~1 to 2 s time constant (evidenced by `A1 wmma_bf16` sustaining 55.13
-TFLOPS, which physically requires ~2890 MHz, while `gpu_metrics` averaged 1151
-MHz over the short burst, and by `A2` idle still decaying at 1650 MHz 0.5 s
-after leaving `high`); (2) `NemoChonk-95B` used `r = 1` per arm and showed
-single-run variance (`B2 pp128 = 471.72`, `A2 tg16 = 26.24`), so steady-state
-long-generation (`tg512`, `r >= 5`) measurements remain useful on large models.
+**Limits.** Socket power on a live desktop workstation includes background CPU
+tasks (visible in `Nemotron-30B` `A2` decode at 120.6 W / 60.89 t/s and `B1`
+decode at 105.8 W / 64.69 t/s, as well as `B2` idle at `act = 2.0%`). Running
+on a headless console without desktop activity would tighten per-arm wattage
+variance further.
