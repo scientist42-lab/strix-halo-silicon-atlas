@@ -1,102 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 440" width="1020" height="440">
-  <rect x="0.5" y="0.5" width="1019" height="439" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 452" width="1040" height="452">
+  <rect x="0.5" y="0.5" width="1039" height="451" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
   <text x="24" y="30" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1e3a5f">Figure 1. Strix Halo 32 MiB MALL Direct Data Fabric Cliff and Selective Cache-Policy Retention</text>
-  <text x="24" y="48" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748b">Left: Direct amd_df 16x Coherent Slave counters (ev=0x005+k*0x40, um=0x20 vs 0x08, rr=1.00). Right: 16 MiB hot buffer read BW after 64 MiB interferer.</text>
-  <line x1="24" y1="58" x2="996" y2="58" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="64" y="80" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#334155">A. Direct 32 MiB MALL Hit vs. LPDDR5X Miss Bandwidth (amd_df)</text>
-  <line x1="64" y1="360.0" x2="494" y2="360.0" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="56" y="364.0" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#64748b">0</text>
-  <line x1="64" y1="296.2" x2="494" y2="296.2" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="56" y="300.2" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#64748b">250</text>
-  <line x1="64" y1="232.4" x2="494" y2="232.4" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="56" y="236.4" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#64748b">500</text>
-  <line x1="64" y1="168.6" x2="494" y2="168.6" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="56" y="172.6" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#64748b">750</text>
-  <line x1="64" y1="104.8" x2="494" y2="104.8" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="56" y="108.8" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#64748b">1000</text>
-  <text x="18" y="226.0" transform="rotate(-90 18 226.0)" text-anchor="middle" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#334155">Bandwidth (GB/s)</text>
-  <line x1="64" y1="294.7" x2="494" y2="294.7" stroke="#991b1b" stroke-width="1.2" stroke-dasharray="4,3"/>
-  <text x="492" y="270.7" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#991b1b">256 GB/s wire</text>
-  <rect x="80.0" y="357.3" width="30" height="2.7" fill="#1e3a5f"/>
-  <rect x="80.0" y="148.5" width="30" height="208.8" fill="#0f766e"/>
-  <text x="95.0" y="143.5" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#0f766e">99%</text>
-  <text x="95.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">8M</text>
-  <rect x="126.0" y="357.2" width="30" height="2.8" fill="#1e3a5f"/>
-  <rect x="126.0" y="132.1" width="30" height="225.1" fill="#0f766e"/>
-  <text x="141.0" y="127.1" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#0f766e">99%</text>
-  <text x="141.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">16M</text>
-  <rect x="172.0" y="357.4" width="30" height="2.6" fill="#1e3a5f"/>
-  <rect x="172.0" y="119.9" width="30" height="237.4" fill="#0f766e"/>
-  <text x="187.0" y="114.9" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#0f766e">99%</text>
-  <text x="187.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">24M</text>
-  <rect x="218.0" y="357.3" width="30" height="2.7" fill="#1e3a5f"/>
-  <rect x="218.0" y="128.2" width="30" height="229.1" fill="#0f766e"/>
-  <text x="233.0" y="123.2" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#0f766e">99%</text>
-  <text x="233.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">32M</text>
-  <rect x="264.0" y="337.8" width="30" height="22.2" fill="#1e3a5f"/>
-  <rect x="264.0" y="190.3" width="30" height="147.5" fill="#0f766e"/>
-  <text x="279.0" y="185.3" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#0f766e">87%</text>
-  <text x="279.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">40M</text>
-  <rect x="310.0" y="335.4" width="30" height="24.6" fill="#1e3a5f"/>
-  <rect x="310.0" y="197.3" width="30" height="138.2" fill="#0f766e"/>
-  <text x="325.0" y="192.3" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#0f766e">85%</text>
-  <text x="325.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">48M</text>
-  <rect x="356.0" y="315.6" width="30" height="44.4" fill="#1e3a5f"/>
-  <rect x="356.0" y="218.3" width="30" height="97.4" fill="#0f766e"/>
-  <text x="371.0" y="213.3" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#0f766e">69%</text>
-  <text x="371.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">64M</text>
-  <rect x="402.0" y="302.8" width="30" height="57.2" fill="#1e3a5f"/>
-  <text x="417.0" y="297.4" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#991b1b">1%</text>
-  <text x="417.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">128M</text>
-  <rect x="448.0" y="304.9" width="30" height="55.1" fill="#1e3a5f"/>
-  <text x="463.0" y="299.7" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#991b1b">0%</text>
-  <text x="463.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">16M NT</text>
-  <rect x="64" y="396" width="11" height="11" fill="#0f766e"/><text x="80" y="405" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.2" fill="#334155">MALL Hit BW (0x20 minus 0x08)</text>
-  <rect x="279" y="396" width="11" height="11" fill="#1e3a5f"/><text x="295" y="405" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.2" fill="#334155">LPDDR5X Miss BW (um=0x08)</text>
-  <text x="64" y="421" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10" fill="#64748b">Labels above bars show hardware MALL hit rate. 40 to 64 MiB retains 69 to 87% hits (thrash-resistant replacement).</text>
+  <text x="24" y="48" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748b">Left: Direct amd_df 16x Coherent Slave counters (ev=0x005+k*0x40, um=0x20 vs. 0x08, rr=1.00). Right: 16 MiB hot buffer read BW after 64 MiB interferer.</text>
+  <line x1="24" y1="58" x2="1016" y2="58" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="24" y="80" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#334155">A. Direct 32 MiB MALL Hit vs. LPDDR5X Miss Bandwidth (amd_df)</text>
+  <line x1="64" y1="366.0" x2="498" y2="366.0" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="370.0" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#64748b">0</text>
+  <line x1="64" y1="301.2" x2="498" y2="301.2" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="305.2" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#64748b">250</text>
+  <line x1="64" y1="236.5" x2="498" y2="236.5" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="240.5" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#64748b">500</text>
+  <line x1="64" y1="171.7" x2="498" y2="171.7" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="175.7" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#64748b">750</text>
+  <line x1="64" y1="107.0" x2="498" y2="107.0" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="56" y="111.0" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#64748b">1000</text>
+  <text x="18" y="230.0" transform="rotate(-90 18 230.0)" text-anchor="middle" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11" fill="#334155">Bandwidth (GB/s)</text>
+  <line x1="64" y1="299.7" x2="498" y2="299.7" stroke="#991b1b" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <rect x="79.5" y="363.3" width="31" height="2.7" fill="#1e3a5f"/>
+  <rect x="79.5" y="151.3" width="31" height="212.0" fill="#0f766e"/>
+  <text x="95.0" y="146.3" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.2" font-weight="600" fill="#0f766e">99%</text>
+  <text x="95.0" y="382" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">8M</text>
+  <rect x="126.0" y="363.2" width="31" height="2.8" fill="#1e3a5f"/>
+  <rect x="126.0" y="134.7" width="31" height="228.5" fill="#0f766e"/>
+  <text x="141.5" y="129.7" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.2" font-weight="600" fill="#0f766e">99%</text>
+  <text x="141.5" y="382" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">16M</text>
+  <rect x="172.5" y="363.3" width="31" height="2.7" fill="#1e3a5f"/>
+  <rect x="172.5" y="122.3" width="31" height="241.0" fill="#0f766e"/>
+  <text x="188.0" y="117.3" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.2" font-weight="600" fill="#0f766e">99%</text>
+  <text x="188.0" y="382" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">24M</text>
+  <rect x="219.0" y="363.2" width="31" height="2.8" fill="#1e3a5f"/>
+  <rect x="219.0" y="130.7" width="31" height="232.5" fill="#0f766e"/>
+  <text x="234.5" y="125.7" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.2" font-weight="600" fill="#0f766e">99%</text>
+  <text x="234.5" y="382" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">32M</text>
+  <rect x="265.5" y="343.5" width="31" height="22.5" fill="#1e3a5f"/>
+  <rect x="265.5" y="193.7" width="31" height="149.7" fill="#0f766e"/>
+  <text x="281.0" y="188.7" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.2" font-weight="600" fill="#0f766e">87%</text>
+  <text x="281.0" y="382" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">40M</text>
+  <rect x="312.0" y="341.1" width="31" height="24.9" fill="#1e3a5f"/>
+  <rect x="312.0" y="200.8" width="31" height="140.2" fill="#0f766e"/>
+  <text x="327.5" y="195.8" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.2" font-weight="600" fill="#0f766e">85%</text>
+  <text x="327.5" y="382" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">48M</text>
+  <rect x="358.5" y="321.0" width="31" height="45.0" fill="#1e3a5f"/>
+  <rect x="358.5" y="222.1" width="31" height="98.8" fill="#0f766e"/>
+  <text x="374.0" y="217.1" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.2" font-weight="600" fill="#0f766e">69%</text>
+  <text x="374.0" y="382" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">64M</text>
+  <rect x="405.0" y="307.9" width="31" height="58.1" fill="#1e3a5f"/>
+  <text x="420.5" y="323.9" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#ffffff">0.7%</text>
+  <text x="420.5" y="382" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">128M</text>
+  <rect x="451.5" y="310.1" width="31" height="55.9" fill="#1e3a5f"/>
+  <text x="467.0" y="326.1" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9" font-weight="600" fill="#ffffff">0.5%</text>
+  <text x="467.0" y="382" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#334155">16M NT</text>
+  <rect x="417.5" y="281.3" width="82.5" height="14.4" rx="2" fill="#ffffff" fill-opacity="0.93"/>
+  <text x="496.0" y="291.7" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.4" font-weight="600" fill="#991b1b">256 GB/s wire</text>
+  <rect x="64" y="401" width="11" height="11" rx="1.5" fill="#0f766e"/><text x="80" y="410.5" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.2" fill="#334155">MALL Hit BW (0x20 minus 0x08)</text>
+  <rect x="280" y="401" width="11" height="11" rx="1.5" fill="#1e3a5f"/><text x="296" y="410.5" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.2" fill="#334155">LPDDR5X Miss BW (um=0x08)</text>
+  <text x="64" y="427" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="9.8" fill="#64748b">Bar labels: hardware MALL hit%. 40 to 64 MiB retains 69 to 87% (thrash-resistant).</text>
   <text x="536" y="80" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#334155">B. 16 MiB Hot Buffer BW After 64 MiB Interferer</text>
-  <line x1="676.0" y1="92" x2="676.0" y2="382" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="676.0" y="396" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#64748b">0</text>
-  <line x1="748.1" y1="92" x2="748.1" y2="382" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="748.1" y="396" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#64748b">200</text>
-  <line x1="820.2" y1="92" x2="820.2" y2="382" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="820.2" y="396" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#64748b">400</text>
-  <line x1="892.3" y1="92" x2="892.3" y2="382" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="892.3" y="396" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#64748b">600</text>
-  <line x1="964.4" y1="92" x2="964.4" y2="382" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="964.4" y="396" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#64748b">800</text>
-  <text x="831.0" y="412" text-anchor="middle" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">Subsequent 16 MiB Hot Read Bandwidth (GB/s)</text>
-  <text x="668" y="108.7" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">Control (no interferer)</text>
-  <rect x="676" y="96.0" width="264.1" height="18.4" rx="2" fill="#1e3a5f"/>
-  <text x="945.1" y="108.7" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#1e3a5f">733</text>
-  <text x="668" y="135.0" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">NT store builtin</text>
-  <rect x="676" y="122.4" width="277.7" height="18.4" rx="2" fill="#0f766e"/>
-  <text x="958.7" y="135.0" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#0f766e">770</text>
-  <text x="668" y="161.4" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">ISA glc+slc+dlc</text>
-  <rect x="676" y="148.7" width="270.0" height="18.4" rx="2" fill="#0f766e"/>
-  <text x="951.0" y="161.4" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#0f766e">749</text>
-  <text x="668" y="187.8" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">ISA slc+dlc</text>
-  <rect x="676" y="175.1" width="266.5" height="18.4" rx="2" fill="#0f766e"/>
-  <text x="947.5" y="187.8" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#0f766e">739</text>
-  <text x="668" y="214.1" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">ISA dlc (read)</text>
-  <rect x="676" y="201.5" width="255.5" height="18.4" rx="2" fill="#0f766e"/>
-  <text x="936.5" y="214.1" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#0f766e">709</text>
-  <text x="668" y="240.5" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">NT load builtin</text>
-  <rect x="676" y="227.8" width="251.3" height="18.4" rx="2" fill="#0f766e"/>
-  <text x="932.3" y="240.5" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#0f766e">697</text>
-  <text x="668" y="266.9" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">Cached read (64 MiB)</text>
-  <rect x="676" y="254.2" width="78.1" height="18.4" rx="2" fill="#b45309"/>
-  <text x="759.1" y="266.9" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#b45309">217</text>
-  <text x="668" y="293.2" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">CPU 16T stream 128M</text>
-  <rect x="676" y="280.5" width="76.2" height="18.4" rx="2" fill="#b45309"/>
-  <text x="757.2" y="293.2" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#b45309">211</text>
-  <text x="668" y="319.6" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">ISA slc only (no dlc)</text>
-  <rect x="676" y="306.9" width="75.2" height="18.4" rx="2" fill="#b45309"/>
-  <text x="756.2" y="319.6" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#b45309">209</text>
-  <text x="668" y="346.0" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">Cached write (dirty)</text>
-  <rect x="676" y="333.3" width="34.4" height="18.4" rx="2" fill="#991b1b"/>
-  <text x="715.4" y="346.0" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#991b1b">95</text>
-  <text x="668" y="372.3" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">ISA store slc (dirty)</text>
-  <rect x="676" y="359.6" width="33.4" height="18.4" rx="2" fill="#991b1b"/>
-  <text x="714.4" y="372.3" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#991b1b">93</text>
+  <line x1="684.0" y1="94" x2="684.0" y2="388" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="684.0" y="403" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#64748b">0</text>
+  <line x1="752.6" y1="94" x2="752.6" y2="388" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="752.6" y="403" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#64748b">200</text>
+  <line x1="821.3" y1="94" x2="821.3" y2="388" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="821.3" y="403" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#64748b">400</text>
+  <line x1="889.9" y1="94" x2="889.9" y2="388" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="889.9" y="403" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#64748b">600</text>
+  <line x1="958.5" y1="94" x2="958.5" y2="388" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="958.5" y="403" text-anchor="middle" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" fill="#64748b">800</text>
+  <line x1="935.4" y1="94" x2="935.4" y2="388" stroke="#1e3a5f" stroke-width="1" stroke-dasharray="2,3" opacity="0.45"/>
+  <text x="835.0" y="420" text-anchor="middle" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155">Subsequent 16 MiB Hot Read Bandwidth (GB/s)</text>
+  <text x="676" y="110.9" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">Control (no interferer)</text>
+  <rect x="684" y="98.0" width="251.4" height="18.7" rx="2" fill="#1e3a5f"/>
+  <text x="941.4" y="110.9" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#1e3a5f">733</text>
+  <text x="676" y="137.6" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">NT store builtin</text>
+  <rect x="684" y="124.7" width="264.4" height="18.7" rx="2" fill="#0f766e"/>
+  <text x="954.4" y="137.6" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#0f766e">770</text>
+  <text x="676" y="164.3" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">ISA glc+slc+dlc</text>
+  <rect x="684" y="151.5" width="257.0" height="18.7" rx="2" fill="#0f766e"/>
+  <text x="947.0" y="164.3" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#0f766e">749</text>
+  <text x="676" y="191.0" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">ISA slc+dlc</text>
+  <rect x="684" y="178.2" width="253.7" height="18.7" rx="2" fill="#0f766e"/>
+  <text x="943.7" y="191.0" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#0f766e">739</text>
+  <text x="676" y="217.8" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">ISA dlc (read)</text>
+  <rect x="684" y="204.9" width="243.3" height="18.7" rx="2" fill="#0f766e"/>
+  <text x="933.3" y="217.8" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#0f766e">709</text>
+  <text x="676" y="244.5" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">NT load builtin</text>
+  <rect x="684" y="231.6" width="239.3" height="18.7" rx="2" fill="#0f766e"/>
+  <text x="929.3" y="244.5" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#0f766e">697</text>
+  <text x="676" y="271.2" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">Cached read (64 MiB)</text>
+  <rect x="684" y="258.4" width="74.4" height="18.7" rx="2" fill="#b45309"/>
+  <text x="764.4" y="271.2" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#b45309">217</text>
+  <text x="676" y="298.0" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">CPU 16T stream 128M</text>
+  <rect x="684" y="285.1" width="72.6" height="18.7" rx="2" fill="#b45309"/>
+  <text x="762.6" y="298.0" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#b45309">211</text>
+  <text x="676" y="324.7" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">ISA slc only (no dlc)</text>
+  <rect x="684" y="311.8" width="71.6" height="18.7" rx="2" fill="#b45309"/>
+  <text x="761.6" y="324.7" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#b45309">209</text>
+  <text x="676" y="351.4" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">Cached write (dirty)</text>
+  <rect x="684" y="338.5" width="32.7" height="18.7" rx="2" fill="#991b1b"/>
+  <text x="722.7" y="351.4" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#991b1b">95</text>
+  <text x="676" y="378.1" text-anchor="end" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="10.4" fill="#334155">ISA store slc (dirty)</text>
+  <rect x="684" y="365.3" width="31.8" height="18.7" rx="2" fill="#991b1b"/>
+  <text x="721.8" y="378.1" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="600" fill="#991b1b">93</text>
+  <rect x="684" y="426" width="9" height="9" rx="1.5" fill="#0f766e"/><text x="697" y="434" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="9.5" fill="#64748b">Retains MALL</text>
+  <rect x="780" y="426" width="9" height="9" rx="1.5" fill="#b45309"/><text x="793" y="434" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="9.5" fill="#64748b">Evicts MALL</text>
+  <rect x="872" y="426" width="9" height="9" rx="1.5" fill="#991b1b"/><text x="885" y="434" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="9.5" fill="#64748b">Dirty writeback</text>
 </svg>
