@@ -60,7 +60,7 @@ To re-run the live-silicon probes on a Strix Halo host (ROCm 10.2 and
 
 ## Figures
 
-All five figures are generated deterministically from `results/*.json` by
+All six figures are generated deterministically from `results/*.json` by
 [`scripts/generate_figures.py`](scripts/generate_figures.py).
 
 **Figure 1.** Direct 32 MiB MALL hit/miss bandwidth via `amd_df` and 16 MiB
@@ -68,10 +68,12 @@ hot-buffer retention across 15 cache-modifier and CPU interferer arms.
 
 ![Figure 1: Direct 32 MiB MALL cliff and selective cache-policy retention](assets/fig1_memory_mall_hierarchy.svg)
 
-**Figure 2.** Single-thread `hipMalloc` TLB latency steps (`UTCL1`, `UTCL2`,
-page walk) and 2 GiB GTT allocator comparison with verified 2 MiB THP.
+**Figure 2.** 2 MiB-stride pointer chase across cached (`hipMalloc`,
+`hipHostMallocNonCoherent`) and coherent (`hipHostMalloc`, `mmap + reg`)
+allocators, isolating the pure 2 GiB `UTCL2` step and coherent `0%` GL1/GL2
+bypass.
 
-![Figure 2: Radeon 8060S GPU TLB reach and 2 GiB GTT allocators](assets/fig2_gpu_tlb_architecture.svg)
+![Figure 2: GPU TLB reach, coherent MTYPE cache bypass, and 2 GiB GTT allocators](assets/fig2_gpu_tlb_architecture.svg)
 
 **Figure 3.** Compute peaks at 2.90 GHz, the 176-to-192 VGPR spill cliff, and
 LDS bank-conflict scaling across `ds_read_b32`, `b64`, and `b128`.
@@ -88,6 +90,12 @@ crossover alongside `NemoChonk-95B` dispatch gaps, LDS conflicts, and ATT
 instruction stalls.
 
 ![Figure 5: UMA / Zen 5 AVX-512 crossover and 95B MoE LLM telemetry](assets/fig5_uma_and_llm_forensics.svg)
+
+**Figure 6.** LDS-tiled `WMMA-IU8`, `SUDOT4`, `rocBLAS`, and `hipBLASLt`
+small-batch GEMM latency (`M = 1..256`, `N = K = 3072`) alongside the settled
+AB/BA `DPM=high` vs. `DPM=auto` sweep.
+
+![Figure 6: Tiled GEMM / rocBLAS / hipBLASLt crossovers and settled AB/BA DPM sweep](assets/fig6_tiled_gemm_and_dpm.svg)
 
 ## Find a starting point
 

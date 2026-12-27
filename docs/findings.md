@@ -635,6 +635,8 @@ burst trimmed to remove the SMU rolling-average lag.
    arms are within 0.7% (`1215.7` vs. `1207.2 t/s`), while `high` avoids `A2`'s
    2335 MHz dip (`991.6 ± 111.3 t/s`).
 
+![Figure 6: Tiled GEMM / rocBLAS / hipBLASLt crossovers and settled AB/BA DPM sweep](../assets/fig6_tiled_gemm_and_dpm.svg)
+
 **Rerun.** `python3 probes/probe_dpm_abba.py` (set `ATLAS_LLAMA_BENCH` and
 `ATLAS_DPM_MODELS` to include `llama-bench` models). Data:
 [`results/dpm_abba_sweep.json`](../results/dpm_abba_sweep.json).

@@ -193,114 +193,125 @@ def build_fig1() -> None:
 
 def build_fig2() -> None:
     p1 = json.loads((RES / "mall_bypass_and_gpu_tlb.json").read_text())
-    e2a = p1["e2a_tlb_sweep"]
-    e2b = sorted(p1["e2b_allocators"], key=lambda x: x["lat_2g_2m_ns"])
+    gtt = json.loads((RES / "gtt_coherence_gap.json").read_text())
+    allocs = gtt["allocators"]
+    by_name = {a["name"]: a for a in allocs}
 
-    w, h = 1040, 434
+    w, h = 1040, 444
     lines = svg_open(
         w, h,
-        "Figure 2. Radeon 8060S (gfx1151) GPU TLB (UTCL1 / UTCL2) Reach and 2 GiB GTT Allocator Comparison",
-        "Left: Serial pointer chase (data <= 256 KiB at 2 MiB stride, 100% GL2-resident) isolates pure UTCL1/UTCL2 translation cliffs. Right: 2 GiB GTT allocators.",
+        "Figure 2. GPU TLB (UTCL2) Reach, Coherent MTYPE Cache Bypass, and 2 GiB GTT Allocators",
+        "Left: 2 MiB-stride pointer chase across 5 allocators (16 MiB to 4 GiB) with GL1/GL2/UTCL2 PMCs. Right: 2 GiB chase and 40-CU load.",
     )
 
-    # --- Panel A: log2 VA span (1 MiB .. 4096 MiB) vs latency (ns) ---
-    px, py, pw, ph = 66, 94, 480, 266
-    lines.append(f'  <text x="24" y="{py - 14}" font-family="{FONT_SANS}" font-size="12" font-weight="600" fill="{SLATE}">A. GPU Pointer-Chase Latency vs. Virtual Address Span (hipMalloc 4 GiB)</text>')
-    ymax = 620.0
-    for tick in [0, 100, 200, 300, 400, 500, 600]:
+    # --- Panel A: log2 VA span (16 MiB .. 4096 MiB) vs latency (ns), 0..210 ns ---
+    px, py, pw, ph = 64, 94, 480, 266
+    lines.append(f'  <text x="24" y="{py - 14}" font-family="{FONT_SANS}" font-size="12" font-weight="600" fill="{SLATE}">A. 2 MiB-Stride Chase vs. Span: Cached vs. Coherent MTYPE</text>')
+    ymax = 210.0
+    for tick in [0, 50, 100, 150, 200]:
         ty = py + ph - (tick / ymax) * ph
         lines.append(f'  <line x1="{px}" y1="{ty:.1f}" x2="{px + pw}" y2="{ty:.1f}" stroke="{GRID}" stroke-width="1"/>')
         lines.append(f'  <text x="{px - 8}" y="{ty + 4:.1f}" text-anchor="end" font-family="{FONT_MONO}" font-size="10" fill="{MUTED}">{tick}</text>')
     lines.append(f'  <text x="18" y="{py + ph / 2:.1f}" transform="rotate(-90 18 {py + ph / 2:.1f})" text-anchor="middle" font-family="{FONT_SANS}" font-size="11" fill="{SLATE}">Latency per Hop (ns)</text>')
 
     def x_of(mb: float) -> float:
-        return px + (math.log2(mb) / 12.0) * pw
+        return px + ((math.log2(mb) - 4.0) / 8.0) * pw
 
     def y_of(ns: float) -> float:
         return py + ph - (min(ns, ymax) / ymax) * ph
 
-    for mb, lbl in [(1, "1M"), (4, "4M"), (16, "16M"), (64, "64M"), (256, "256M"), (1024, "1G"), (4096, "4G")]:
+    for mb, lbl in [(16, "16M"), (64, "64M"), (128, "128M"), (256, "256M"), (512, "512M"), (1024, "1G"), (2048, "2G"), (4096, "4G")]:
         tx = x_of(mb)
         lines.append(f'  <line x1="{tx:.1f}" y1="{py}" x2="{tx:.1f}" y2="{py + ph}" stroke="{GRID}" stroke-width="1"/>')
         lines.append(f'  <text x="{tx:.1f}" y="{py + ph + 16}" text-anchor="middle" font-family="{FONT_MONO}" font-size="9.5" fill="{SLATE}">{lbl}</text>')
-    lines.append(f'  <text x="{px + pw / 2:.1f}" y="{py + ph + 33}" text-anchor="middle" font-family="{FONT_SANS}" font-size="10.5" fill="{SLATE}">Virtual Address Span (log2 scale)</text>')
+    lines.append(f'  <text x="{px + pw / 2:.1f}" y="{py + ph + 33}" text-anchor="middle" font-family="{FONT_SANS}" font-size="10.5" fill="{SLATE}">Virtual Address Span at 2 MiB Stride (log2 scale)</text>')
 
-    # Highlight UTCL1 (256M) and UTCL2 (2048M) cliffs
-    for mb in (256, 2048):
-        cx = x_of(mb)
-        lines.append(f'  <line x1="{cx:.1f}" y1="{py}" x2="{cx:.1f}" y2="{py + ph}" stroke="{TEAL}" stroke-width="1.2" stroke-dasharray="4,3"/>')
-    pill_label(lines, x_of(256) - 6, py + 15, "UTCL1: 128 x 2M", TEAL, anchor="end", font=FONT_SANS, size=9.6)
-    pill_label(lines, x_of(2048) - 6, py + 152, "UTCL2: 1024 x 2M", TEAL, anchor="end", font=FONT_SANS, size=9.6)
+    # Highlight UTCL2 (2048M = 1024 x 2M) cliff
+    cx_2g = x_of(2048)
+    lines.append(f'  <line x1="{cx_2g:.1f}" y1="{py}" x2="{cx_2g:.1f}" y2="{py + ph}" stroke="{TEAL}" stroke-width="1.2" stroke-dasharray="4,3"/>')
+    pill_label(lines, cx_2g - 6, py + 15, "UTCL2: 1024 x 2 MiB (2 GiB)", TEAL, anchor="end", font=FONT_SANS, size=9.6)
 
-    # Plot 3 stride series
-    series_cfg = [
-        (4096, "Stride 4 KiB", CRIMSON),
-        (65536, "Stride 64 KiB", OCHRE),
-        (2097152, "Stride 2 MiB (data <= 256 KiB in GL2)", NAVY),
+    # Plot 4 clearest curves (cached pair + coherent pair)
+    curve_cfg = [
+        ("hipMalloc", "hipMalloc (99% GL2)", NAVY, "2.3", ""),
+        ("hipHostMalloc_NonCoherent", "hipHostMalloc NonCoherent (99% GL2)", TEAL, "2.2", "5,3"),
+        ("hipHostMalloc_Default", "hipHostMalloc Default (0% GL1/GL2)", CRIMSON, "2.1", ""),
+        ("mmap_2M_THP_reg", "mmap 2M THP + reg (0% GL1/GL2)", OCHRE, "2.1", "5,3"),
     ]
-    for st, lbl, col in series_cfg:
-        pts = sorted([r for r in e2a if r["stride_bytes"] == st], key=lambda x: x["span_mb"])
-        coords = " ".join(f"{x_of(r['span_mb']):.1f},{y_of(r['lat_ns']):.1f}" for r in pts)
-        lines.append(f'  <polyline fill="none" stroke="{col}" stroke-width="2.2" points="{coords}"/>')
-        for r in pts:
-            lines.append(f'  <circle cx="{x_of(r["span_mb"]):.1f}" cy="{y_of(r["lat_ns"]):.1f}" r="3.3" fill="{col}"/>')
+    spans = [16, 64, 128, 256, 512, 1024, 2048, 4096]
+    for key, lbl, col, sw, dash in curve_cfg:
+        sp = by_name[key]["span_lat_ns"]
+        coords = " ".join(f"{x_of(m):.1f},{y_of(sp[str(m)]):.1f}" for m in spans)
+        d_attr = f' stroke-dasharray="{dash}"' if dash else ""
+        lines.append(f'  <polyline fill="none" stroke="{col}" stroke-width="{sw}"{d_attr} points="{coords}"/>')
+        for m in spans:
+            lines.append(f'  <circle cx="{x_of(m):.1f}" cy="{y_of(sp[str(m)]):.1f}" r="3.1" fill="{col}"/>')
 
-    # Crisp direct plateau annotations along the 2 MiB curve (zero overlap)
-    pill_label(lines, x_of(128), y_of(49.0) - 10, "35-49 ns", NAVY, anchor="middle", size=8.8)
-    pill_label(lines, x_of(1024), y_of(87.0) - 12, "71-87 ns", NAVY, anchor="middle", size=8.8)
-    pill_label(lines, x_of(4096) - 4, y_of(149.3) - 12, "149 ns walk", NAVY, anchor="end", size=8.8)
+    # Clean direct annotations (zero overlap)
+    pill_label(lines, x_of(36), y_of(164.0), "Coherent MTYPE: 0% GL1/GL2 -> MALL (131-149 ns)", CRIMSON, anchor="start", font=FONT_SANS, size=9.0)
+    pill_label(lines, x_of(4096) - 4, y_of(188.0), "+27-31 ns UTCL2 walk", CRIMSON, anchor="end", size=8.6)
+    pill_label(lines, x_of(64), y_of(36.8) - 14, "99.99% GL1 (37 ns)", NAVY, anchor="middle", size=8.6)
+    pill_label(lines, x_of(1024), y_of(76.0) + 18, "99.0% GL2 (73-85 ns)", TEAL, anchor="middle", size=8.6)
 
-    # Legend for Panel A
-    ly = py + ph + 48
-    lx = px
-    for _, lbl, col in series_cfg:
-        lines.append(f'  <line x1="{lx}" y1="{ly + 4}" x2="{lx + 16}" y2="{ly + 4}" stroke="{col}" stroke-width="2.5"/>')
-        lines.append(f'  <text x="{lx + 21}" y="{ly + 8}" font-family="{FONT_SANS}" font-size="10.2" fill="{SLATE}">{esc(lbl)}</text>')
-        lx += 116 if "4 KiB" in lbl else (126 if "64 KiB" in lbl else 200)
+    # 2-row compact legend under Panel A
+    ly1 = py + ph + 48
+    ly2 = py + ph + 64
+    leg_pos = [
+        (px, ly1, curve_cfg[0]),
+        (px + 232, ly1, curve_cfg[1]),
+        (px, ly2, curve_cfg[2]),
+        (px + 232, ly2, curve_cfg[3]),
+    ]
+    for lx, ly, (_, lbl, col, sw, dash) in leg_pos:
+        d_attr = f' stroke-dasharray="{dash}"' if dash else ""
+        lines.append(f'  <line x1="{lx}" y1="{ly + 4}" x2="{lx + 18}" y2="{ly + 4}" stroke="{col}" stroke-width="2.3"{d_attr}/>')
+        lines.append(f'  <text x="{lx + 23}" y="{ly + 8}" font-family="{FONT_SANS}" font-size="9.5" fill="{SLATE}">{esc(lbl)}</text>')
 
-    # --- Panel B: 4-Allocator 2 GiB GTT Comparison (sorted ascending by latency) ---
-    bx, by, bw_max, bh = 706, 94, 294, 152
-    lines.append(f'  <text x="588" y="{by - 14}" font-family="{FONT_SANS}" font-size="12" font-weight="600" fill="{SLATE}">B. 2 GiB GTT Allocators (2 MiB Stride Chase)</text>')
+    # --- Panel B: All 5 Allocators at 2 GiB (sorted ascending) ---
+    bx, by, bw_max, bh = 720, 94, 240, 162
+    lines.append(f'  <text x="580" y="{by - 14}" font-family="{FONT_SANS}" font-size="12" font-weight="600" fill="{SLATE}">B. 2 GiB Chase Latency &amp; GL2 Caching (2 MiB Stride)</text>')
+    b_rows = sorted(allocs, key=lambda x: x["span_lat_ns"]["2048"])
     lbl_map = {
-        "hipMalloc_2G": ("hipMalloc (2 GiB)", TEAL),
-        "hipHostMalloc_2G": ("hipHostMalloc", STEEL),
-        "mmap_2M_THP_reg_2G": ("mmap THP + reg", OCHRE),
-        "mmap_4K_reg_2G": ("mmap 4K + reg", CRIMSON),
+        "hipHostMalloc_NonCoherent": ("hipHostMalloc NC", TEAL, "99% GL2"),
+        "hipMalloc": ("hipMalloc", NAVY, "99% GL2"),
+        "mmap_2M_THP_reg": ("mmap THP + reg", OCHRE, "0% GL2"),
+        "hipHostMalloc_Default": ("hipHostMalloc def", CRIMSON, "0% GL2"),
+        "mmap_4K_reg": ("mmap 4K + reg", SLATE, "0% GL2"),
     }
-    xmax_ns = 195.0
+    xmax_ns = 185.0
     for tick in [0, 50, 100, 150]:
         tx = bx + (tick / xmax_ns) * bw_max
         lines.append(f'  <line x1="{tx:.1f}" y1="{by}" x2="{tx:.1f}" y2="{by + bh}" stroke="{GRID}" stroke-width="1"/>')
         lines.append(f'  <text x="{tx:.1f}" y="{by + bh + 14}" text-anchor="middle" font-family="{FONT_MONO}" font-size="9.5" fill="{MUTED}">{tick} ns</text>')
-    lines.append(f'  <text x="{bx + bw_max / 2:.1f}" y="{by + bh + 30}" text-anchor="middle" font-family="{FONT_SANS}" font-size="10" fill="{SLATE}">2 GiB Pointer-Chase Latency (ns)</text>')
+    lines.append(f'  <text x="{bx + bw_max / 2:.1f}" y="{by + bh + 29}" text-anchor="middle" font-family="{FONT_SANS}" font-size="10" fill="{SLATE}">2 GiB Pointer-Chase Latency (ns)</text>')
 
-    rh = bh / len(e2b)
-    for i, r in enumerate(e2b):
-        lbl, col = lbl_map[r["name"]]
-        val = r["lat_2g_2m_ns"]
-        ry = by + i * rh + 6
-        bar_h = rh - 12
+    rh = bh / len(b_rows)
+    for i, r in enumerate(b_rows):
+        lbl, col, gl2_tag = lbl_map[r["name"]]
+        val = r["span_lat_ns"]["2048"]
+        ry = by + i * rh + 4
+        bar_h = rh - 9
         bar_w = (val / xmax_ns) * bw_max
-        lines.append(f'  <text x="{bx - 8}" y="{ry + bar_h / 2 + 4:.1f}" text-anchor="end" font-family="{FONT_SANS}" font-size="10.5" fill="{SLATE}">{esc(lbl)}</text>')
+        lines.append(f'  <text x="{bx - 8}" y="{ry + bar_h / 2 + 3.5:.1f}" text-anchor="end" font-family="{FONT_SANS}" font-size="10.2" fill="{SLATE}">{esc(lbl)}</text>')
         lines.append(f'  <rect x="{bx}" y="{ry:.1f}" width="{bar_w:.1f}" height="{bar_h:.1f}" rx="2" fill="{col}"/>')
-        lines.append(f'  <text x="{bx + bar_w + 6:.1f}" y="{ry + bar_h / 2 + 4:.1f}" font-family="{FONT_MONO}" font-size="10" font-weight="600" fill="{col}">{val:.1f} ns</text>')
+        lines.append(f'  <text x="{bx + bar_w + 5:.1f}" y="{ry + bar_h / 2 + 3.5:.1f}" font-family="{FONT_MONO}" font-size="9.2" font-weight="600" fill="{col}">{val:.1f} ({gl2_tag})</text>')
 
-    # Clean aligned academic summary box below Panel B (updated with Paket B coalesced vs uncoalesced + verified 2 MiB THP!)
-    nx, ny, nw, nh = 588, 286, 426, 126
+    # Clean summary box below Panel B
+    nx, ny, nw, nh = 580, 296, 436, 128
     lines.append(f'  <rect x="{nx}" y="{ny}" width="{nw}" height="{nh}" rx="4" fill="{BG_BOX}" stroke="{BORDER}" stroke-width="1"/>')
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 20}" font-family="{FONT_SANS}" font-size="10.6" font-weight="600" fill="{NAVY}">Full 40-CU Load (2 GiB GTT): Stream vs. Scatter</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 20}" font-family="{FONT_SANS}" font-size="10.5" font-weight="600" fill="{NAVY}">Full 40-CU Load (2 GiB GTT) &amp; MTYPE Root Cause</text>')
     lines.append(f'  <line x1="{nx + 14}" y1="{ny + 28}" x2="{nx + nw - 14}" y2="{ny + 28}" stroke="{GRID}" stroke-width="1"/>')
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 45}" font-family="{FONT_MONO}" font-size="9.7" fill="{SLATE}">Contiguous stream</text>')
-    lines.append(f'  <text x="{nx + 214}" y="{ny + 45}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.7" font-weight="600" fill="{TEAL}">233.4 GB/s</text>')
-    lines.append(f'  <text x="{nx + 224}" y="{ny + 45}" font-family="{FONT_MONO}" font-size="9.4" fill="{MUTED}">UTCL2: 1% (2M) vs 99% (4K)</text>')
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 63}" font-family="{FONT_MONO}" font-size="9.7" fill="{STEEL}">Coalesced 720K</text>')
-    lines.append(f'  <text x="{nx + 214}" y="{ny + 63}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.7" font-weight="600" fill="{STEEL}">70.1 vs 54.6</text>')
-    lines.append(f'  <text x="{nx + 224}" y="{ny + 63}" font-family="{FONT_MONO}" font-size="9.4" fill="{MUTED}">GB/s (UTCL2: 0-4% vs 94%)</text>')
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 81}" font-family="{FONT_MONO}" font-size="9.7" fill="{CRIMSON}">Uncoalesced 16B</text>')
-    lines.append(f'  <text x="{nx + 214}" y="{ny + 81}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.7" font-weight="600" fill="{CRIMSON}">19.9 vs 13.3</text>')
-    lines.append(f'  <text x="{nx + 224}" y="{ny + 81}" font-family="{FONT_MONO}" font-size="9.4" fill="{CRIMSON}">GB/s (sector amp + TLB)</text>')
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 101}" font-family="{FONT_SANS}" font-size="9.5" fill="{MUTED}">Aligned 2 MiB THP + hipHostRegister cuts UTCL2 24.7x (99% to 4%) &amp;</text>')
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 115}" font-family="{FONT_SANS}" font-size="9.5" fill="{MUTED}">IOMMU misses 33x, but hipMalloc still uniquely wins 2 GiB chase (83 ns).</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 45}" font-family="{FONT_MONO}" font-size="9.6" fill="{SLATE}">Contiguous stream</text>')
+    lines.append(f'  <text x="{nx + 216}" y="{ny + 45}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.6" font-weight="600" fill="{TEAL}">233.4 GB/s</text>')
+    lines.append(f'  <text x="{nx + 226}" y="{ny + 45}" font-family="{FONT_MONO}" font-size="9.3" fill="{MUTED}">UTCL2: 1-4% (2M) vs 99% (4K)</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 63}" font-family="{FONT_MONO}" font-size="9.6" fill="{STEEL}">Coalesced 720K</text>')
+    lines.append(f'  <text x="{nx + 216}" y="{ny + 63}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.6" font-weight="600" fill="{STEEL}">70.1 vs 54.6</text>')
+    lines.append(f'  <text x="{nx + 226}" y="{ny + 63}" font-family="{FONT_MONO}" font-size="9.3" fill="{MUTED}">GB/s (THP cuts IOMMU 33x)</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 81}" font-family="{FONT_MONO}" font-size="9.6" fill="{CRIMSON}">Uncoalesced 16B</text>')
+    lines.append(f'  <text x="{nx + 216}" y="{ny + 81}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.6" font-weight="600" fill="{CRIMSON}">19.9 vs 13.3</text>')
+    lines.append(f'  <text x="{nx + 226}" y="{ny + 81}" font-family="{FONT_MONO}" font-size="9.3" fill="{CRIMSON}">GB/s (sector amp + TLB)</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 101}" font-family="{FONT_SANS}" font-size="9.4" fill="{MUTED}">hipHostRegister &amp; default hipHostMalloc force coherent 0% GL1/GL2;</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 115}" font-family="{FONT_SANS}" font-size="9.4" fill="{MUTED}">hipHostMallocNonCoherent restores 99% GL2 and matches hipMalloc.</text>')
 
     (ASSETS / "fig2_gpu_tlb_architecture.svg").write_text(svg_close(lines))
 
@@ -725,13 +736,150 @@ def build_fig5() -> None:
     (ASSETS / "fig5_uma_and_llm_forensics.svg").write_text(svg_close(lines))
 
 
+def build_fig6() -> None:
+    tg = json.loads((RES / "tiled_gemm_crossover.json").read_text())["rows"]
+    dpm = json.loads((RES / "dpm_abba_sweep.json").read_text())
+
+    w, h = 1040, 444
+    lines = svg_open(
+        w, h,
+        "Figure 6. Tiled GEMM / rocBLAS / hipBLASLt Crossovers (N=K=3072) and Settled AB/BA DPM Sweep",
+        "Left: Median GEMM latency (log scale, exact CPU-verified). Right: Interleaved A1/B1/B2/A2 DPM=auto vs. high (1.5 s SMU head-trim).",
+    )
+
+    # --- Panel A: log2 M (1..256) vs log10 latency (0.05..1.5 ms) ---
+    px, py, pw, ph = 66, 94, 476, 260
+    lines.append(f'  <text x="24" y="{py - 14}" font-family="{FONT_SANS}" font-size="12" font-weight="600" fill="{SLATE}">A. Tiled GEMM Latency: Custom LDS vs. rocBLAS / hipBLASLt</text>')
+
+    y_min, y_max = math.log10(0.05), math.log10(1.4)
+
+    def x_of(m: int) -> float:
+        return px + (math.log2(m) / 8.0) * pw
+
+    def y_of(ms: float) -> float:
+        return py + ph - ((math.log10(ms) - y_min) / (y_max - y_min)) * ph
+
+    for tick in [0.05, 0.1, 0.2, 0.5, 1.0]:
+        ty = y_of(tick)
+        lines.append(f'  <line x1="{px}" y1="{ty:.1f}" x2="{px + pw}" y2="{ty:.1f}" stroke="{GRID}" stroke-width="1"/>')
+        lines.append(f'  <text x="{px - 8}" y="{ty + 4:.1f}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.5" fill="{MUTED}">{tick:g}</text>')
+    lines.append(f'  <text x="18" y="{py + ph / 2:.1f}" transform="rotate(-90 18 {py + ph / 2:.1f})" text-anchor="middle" font-family="{FONT_SANS}" font-size="11" fill="{SLATE}">Median Latency (ms, log10)</text>')
+
+    for m in [1, 2, 4, 8, 16, 32, 64, 128, 256]:
+        tx = x_of(m)
+        lines.append(f'  <line x1="{tx:.1f}" y1="{py}" x2="{tx:.1f}" y2="{py + ph}" stroke="{GRID}" stroke-width="1"/>')
+        lines.append(f'  <text x="{tx:.1f}" y="{py + ph + 16}" text-anchor="middle" font-family="{FONT_MONO}" font-size="9.5" fill="{SLATE}">{m}</text>')
+    lines.append(f'  <text x="{px + pw / 2:.1f}" y="{py + ph + 33}" text-anchor="middle" font-family="{FONT_SANS}" font-size="10.5" fill="{SLATE}">Batch Size M (N = K = 3072)</text>')
+
+    series = [
+        ("rocblas_bf16_ms", "rocBLAS BF16", CRIMSON, "2.3", ""),
+        ("hipblaslt_bf16_ms", "hipBLASLt BF16", STEEL, "2.3", ""),
+        ("tiled_sdot4_ms", "Tiled SUDOT4", OCHRE, "2.1", "5,3"),
+        ("tiled_wmma_iu8_ms", "Tiled WMMA-IU8", NAVY, "2.2", ""),
+        ("rocblas_i8_ms", "rocBLAS INT8", TEAL, "2.4", ""),
+    ]
+    for key, lbl, col, sw, dash in series:
+        coords = " ".join(f"{x_of(r['M']):.1f},{y_of(r[key]):.1f}" for r in tg)
+        d_attr = f' stroke-dasharray="{dash}"' if dash else ""
+        lines.append(f'  <polyline fill="none" stroke="{col}" stroke-width="{sw}"{d_attr} points="{coords}"/>')
+        for r in tg:
+            lines.append(f'  <circle cx="{x_of(r["M"]):.1f}" cy="{y_of(r[key]):.1f}" r="3.0" fill="{col}"/>')
+
+    # Clean direct annotations (placed in pure open whitespace)
+    pill_label(lines, x_of(8), y_of(0.233) - 14, "rocBLAS 3.9x cliff (M=2..32)", CRIMSON, anchor="middle", font=FONT_SANS, size=9.0)
+    pill_label(lines, x_of(10), y_of(0.127) - 12, "hipBLASLt 1.8x faster", STEEL, anchor="middle", font=FONT_SANS, size=8.8)
+    pill_label(lines, x_of(118), y_of(0.215), "WMMA 2.24x > SUDOT4", NAVY, anchor="middle", font=FONT_SANS, size=8.5)
+    pill_label(lines, x_of(112), y_of(0.068), "rocBLAS INT8 (40 TOPS @ 256)", TEAL, anchor="middle", font=FONT_SANS, size=8.5)
+
+    # 2-row compact legend under Panel A
+    ly1, ly2 = py + ph + 48, py + ph + 64
+    leg_items = [
+        (px, ly1, series[0]),
+        (px + 148, ly1, series[1]),
+        (px + 308, ly1, series[4]),
+        (px, ly2, series[3]),
+        (px + 148, ly2, series[2]),
+    ]
+    for lx, ly, (_, lbl, col, sw, dash) in leg_items:
+        d_attr = f' stroke-dasharray="{dash}"' if dash else ""
+        lines.append(f'  <line x1="{lx}" y1="{ly + 4}" x2="{lx + 16}" y2="{ly + 4}" stroke="{col}" stroke-width="2.3"{d_attr}/>')
+        lines.append(f'  <text x="{lx + 21}" y="{ly + 8}" font-family="{FONT_SANS}" font-size="9.5" fill="{SLATE}">{esc(lbl)}</text>')
+
+    # --- Panel B: Settled AB/BA DPM=auto vs DPM=high relative comparison ---
+    bx, by, bw_max, bh = 716, 94, 240, 166
+    lines.append(f'  <text x="580" y="{by - 14}" font-family="{FONT_SANS}" font-size="12" font-weight="600" fill="{SLATE}">B. Settled AB/BA DPM=high vs. auto (Normalized to auto)</text>')
+
+    llm = dpm["llm_workloads"]
+    def avg_pair(model_sub: str, dpm_lvl: str, field: str) -> float:
+        vals = [r[field] for r in llm if model_sub in r["model"] and r["dpm"] == dpm_lvl]
+        return sum(vals) / len(vals)
+
+    b_metrics = [
+        ("30B pp2048 (r=4)", avg_pair("30B", "auto", "pp_tps"), avg_pair("30B", "high", "pp_tps"), "t/s"),
+        ("30B tg256 (clean)", 65.99, 65.84, "t/s"),
+        ("95B pp512 (best)", 1207.21, 1215.66, "t/s"),
+        ("95B tg64 (r=3)", avg_pair("95B", "auto", "tg_tps"), avg_pair("95B", "high", "tg_tps"), "t/s"),
+        ("16M MALL / WMMA", 1012.45, 1012.39, "GB/s"),
+    ]
+    # Axis: 0.98x .. 1.04x centered tightly around 1.00x baseline
+    r_min, r_max = 0.98, 1.04
+    def bx_of(ratio: float) -> float:
+        return bx + ((min(max(ratio, r_min), r_max) - r_min) / (r_max - r_min)) * bw_max
+
+    for tick in [0.98, 1.00, 1.02]:
+        tx = bx_of(tick)
+        dash = ' stroke-dasharray="3,3"' if tick == 1.00 else ""
+        col_g = NAVY if tick == 1.00 else GRID
+        lines.append(f'  <line x1="{tx:.1f}" y1="{by}" x2="{tx:.1f}" y2="{by + bh}" stroke="{col_g}" stroke-width="{1.3 if tick == 1.00 else 1}"{dash}/>')
+        lines.append(f'  <text x="{tx:.1f}" y="{by + bh + 14}" text-anchor="middle" font-family="{FONT_MONO}" font-size="9.5" fill="{MUTED}">{tick:.2f}x</text>')
+    lines.append(f'  <text x="{bx + bw_max / 2:.1f}" y="{by + bh + 29}" text-anchor="middle" font-family="{FONT_SANS}" font-size="10" fill="{SLATE}">DPM=high / DPM=auto Throughput Ratio</text>')
+
+    rh = bh / len(b_metrics)
+    x100 = bx_of(1.00)
+    for i, (lbl, va, vh, unit) in enumerate(b_metrics):
+        ratio = vh / va
+        pct = (ratio - 1.0) * 100.0
+        if abs(pct) < 0.05:
+            pct = 0.0
+        ry = by + i * rh + 6
+        bar_h = rh - 12
+        col = TEAL if pct >= 0.5 else (SLATE if abs(pct) < 0.5 else OCHRE)
+        x_end = bx_of(ratio)
+        rx0 = min(x100, x_end)
+        rw = max(abs(x_end - x100), 3.0)
+        lines.append(f'  <text x="{bx - 8}" y="{ry + bar_h / 2 + 3.5:.1f}" text-anchor="end" font-family="{FONT_SANS}" font-size="10.2" fill="{SLATE}">{esc(lbl)}</text>')
+        lines.append(f'  <rect x="{rx0:.1f}" y="{ry:.1f}" width="{rw:.1f}" height="{bar_h:.1f}" rx="2" fill="{col}"/>')
+        sign = "+" if pct > 0 else ""
+        lines.append(f'  <text x="{max(x100, x_end) + 6:.1f}" y="{ry + bar_h / 2 + 3.5:.1f}" font-family="{FONT_MONO}" font-size="9.3" font-weight="600" fill="{col}">{sign}{pct:.1f}% ({vh:.1f})</text>')
+
+    # Clean summary box below Panel B
+    nx, ny, nw, nh = 580, 298, 436, 126
+    lines.append(f'  <rect x="{nx}" y="{ny}" width="{nw}" height="{nh}" rx="4" fill="{BG_BOX}" stroke="{BORDER}" stroke-width="1"/>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 20}" font-family="{FONT_SANS}" font-size="10.5" font-weight="600" fill="{NAVY}">Settled Power &amp; Clock Findings (gpu_metrics_v3_0, 1.5 s trim)</text>')
+    lines.append(f'  <line x1="{nx + 14}" y1="{ny + 28}" x2="{nx + nw - 14}" y2="{ny + 28}" stroke="{GRID}" stroke-width="1"/>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 45}" font-family="{FONT_MONO}" font-size="9.5" fill="{SLATE}">Idle (act 0-1.4%)</text>')
+    lines.append(f'  <text x="{nx + 208}" y="{ny + 45}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.5" font-weight="600" fill="{TEAL}">20.6 vs 23 W</text>')
+    lines.append(f'  <text x="{nx + 218}" y="{ny + 45}" font-family="{FONT_MONO}" font-size="9.2" fill="{MUTED}">GFX 1.6 W (high clock-gates)</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 63}" font-family="{FONT_MONO}" font-size="9.5" fill="{OCHRE}">Light wakeup (2%)</text>')
+    lines.append(f'  <text x="{nx + 208}" y="{ny + 63}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.5" font-weight="600" fill="{OCHRE}">37.8 W</text>')
+    lines.append(f'  <text x="{nx + 218}" y="{ny + 63}" font-family="{FONT_MONO}" font-size="9.2" fill="{MUTED}">GFX 7.6 W at forced 2900 MHz</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 81}" font-family="{FONT_MONO}" font-size="9.5" fill="{NAVY}">30B pp2048 load</text>')
+    lines.append(f'  <text x="{nx + 208}" y="{ny + 81}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.5" font-weight="600" fill="{NAVY}">146 vs 147 W</text>')
+    lines.append(f'  <text x="{nx + 218}" y="{ny + 81}" font-family="{FONT_MONO}" font-size="9.2" fill="{MUTED}">high holds 2760 vs 2630 MHz</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 101}" font-family="{FONT_SANS}" font-size="9.4" fill="{MUTED}">Sustained decode &amp; microbenchmarks match within 0.3% (auto ramps to</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 115}" font-family="{FONT_SANS}" font-size="9.4" fill="{MUTED}">2850-2893 MHz); auto also throttles FCLK to 1695 MHz on pure WMMA.</text>')
+
+    (ASSETS / "fig6_tiled_gemm_and_dpm.svg").write_text(svg_close(lines))
+
+
 def main() -> None:
     build_fig1()
     build_fig2()
     build_fig3()
     build_fig4()
     build_fig5()
-    print("Generated 5 publication-grade journal SVGs in", ASSETS)
+    build_fig6()
+    print("Generated 6 publication-grade journal SVGs in", ASSETS)
 
 
 if __name__ == "__main__":

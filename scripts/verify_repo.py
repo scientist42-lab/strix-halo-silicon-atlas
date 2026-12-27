@@ -120,8 +120,8 @@ def check_json_artifacts() -> list[str]:
 def check_svgs() -> list[str]:
     errs: list[str] = []
     svgs = sorted((ROOT / "assets").glob("*.svg"))
-    if len(svgs) < 5:
-        errs.append(f"expected at least 5 SVGs in assets/, found {len(svgs)}")
+    if len(svgs) < 6:
+        errs.append(f"expected at least 6 SVGs in assets/, found {len(svgs)}")
     for sp in svgs:
         txt = sp.read_text(encoding="utf-8")
         if "<svg" not in txt or "</svg>" not in txt:
