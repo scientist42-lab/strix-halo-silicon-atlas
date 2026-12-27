@@ -19,7 +19,7 @@ class MeasurementTests(unittest.TestCase):
     def test_published_tables_match_archived_json(self):
         note = meas.FINDINGS.read_text(encoding="utf-8")
         tables = meas.all_tables()
-        self.assertEqual(len(tables), 13)
+        self.assertEqual(len(tables), 15)
         for name, tbl in tables.items():
             self.assertEqual(
                 note.count("\n\n" + tbl + "\n\n"),
@@ -113,6 +113,42 @@ class MeasurementTests(unittest.TestCase):
         b3["idle_samples"][1]["gfx_act_pct"] = 18.0
         with self.assertRaisesRegex(ValueError, "Unsettled idle"):
             meas.table_dpm_abba(b3)
+
+    def test_coherence_escape_rejects_broken_escape_or_coherent_arms(self):
+        coh = json.loads((ROOT / "results" / "coherence_escape_and_slc_refetch.json").read_text(encoding="utf-8"))
+        b1 = copy.deepcopy(coh)
+        for r in b1["exp_a_coherence_escape_512kib"]:
+            if r["name"] == "hipHostRegister_ReadOnly":
+                r["gl2_hit_pct"] = 0.0
+        with self.assertRaisesRegex(ValueError, "restore GL2 caching"):
+            meas.table_coherence_escape(b1)
+        b2 = copy.deepcopy(coh)
+        for r in b2["exp_a_coherence_escape_512kib"]:
+            if r["name"] == "hipHostRegister_Default":
+                r["gl2_hit_pct"] = 95.0
+        with self.assertRaisesRegex(ValueError, "bypass GL2"):
+            meas.table_coherence_escape(b2)
+
+    def test_slc_vs_dlc_rejects_checksum_mismatch_or_broken_gl2_isolation(self):
+        coh = json.loads((ROOT / "results" / "coherence_escape_and_slc_refetch.json").read_text(encoding="utf-8"))
+        b1 = copy.deepcopy(coh)
+        for r in b1["exp_b_slc_vs_dlc_l0_gl2"]:
+            if r["name"] == "gl2_halfline_dlc":
+                r["xor_checksum"] = "deadbeef"
+        with self.assertRaisesRegex(ValueError, "XOR checksum mismatch"):
+            meas.table_slc_vs_dlc_l0_gl2(b1)
+        b2 = copy.deepcopy(coh)
+        for r in b2["exp_b_slc_vs_dlc_l0_gl2"]:
+            if r["name"] == "gl2_halfline_nt":
+                r["ea_amp_factor"] = 1.05
+        with self.assertRaisesRegex(ValueError, "bypass GL2"):
+            meas.table_slc_vs_dlc_l0_gl2(b2)
+        b3 = copy.deepcopy(coh)
+        for r in b3["exp_b_slc_vs_dlc_l0_gl2"]:
+            if r["name"] == "gl2_halfline_dlc":
+                r["hot_probe_gbs_med"] = 210.0
+        with self.assertRaisesRegex(ValueError, "protect hot 16 MiB MALL"):
+            meas.table_slc_vs_dlc_l0_gl2(b3)
 
     def test_counter_catalog_matches_raw_audit(self):
         audit = json.loads((ROOT / "results" / "pmu_rocm102_audit.json").read_text(encoding="utf-8"))

@@ -1,0 +1,439 @@
+{
+  "meta": {
+    "gpu": "AMD Radeon 8060S Graphics (gfx1151)",
+    "rocm": "10.2",
+    "exp_a_working_set_kib": 512,
+    "exp_a_steps": {
+      "warmup": 100000,
+      "measured": 1000000
+    },
+    "exp_b_hot_mib": 16,
+    "exp_b_flush_mib": 128,
+    "exp_b_gl2_tile_mib": 1.5,
+    "exp_b_gl2_chunk_kib": 64,
+    "exp_b_gl2_blocks": 24
+  },
+  "exp_a_coherence_escape_512kib": [
+    {
+      "mode": 0,
+      "name": "hipMalloc",
+      "label": "`hipMalloc`",
+      "lat_ns_med": 62.89,
+      "lat_ns_all": [
+        58.68,
+        66.46,
+        62.89,
+        66.97,
+        61.8
+      ],
+      "gl2_hit": 757882,
+      "gl2_miss": 21141,
+      "gl2_hit_pct": 97.29,
+      "ea_rd_bytes_mb": 2.69
+    },
+    {
+      "mode": 1,
+      "name": "hipHostRegister_Default",
+      "label": "`hipHostRegister` (`Default`)",
+      "lat_ns_med": 126.3,
+      "lat_ns_all": [
+        126.3,
+        132.57,
+        126.27,
+        132.74,
+        126.28
+      ],
+      "gl2_hit": 751,
+      "gl2_miss": 1100613,
+      "gl2_hit_pct": 0.07,
+      "ea_rd_bytes_mb": 70.45
+    },
+    {
+      "mode": 2,
+      "name": "hipHostRegister_ReadOnly",
+      "label": "`hipHostRegister` (`ReadOnly`)",
+      "lat_ns_med": 68.62,
+      "lat_ns_all": [
+        63.24,
+        68.62,
+        72.75,
+        69.35,
+        63.11
+      ],
+      "gl2_hit": 742522,
+      "gl2_miss": 43000,
+      "gl2_hit_pct": 94.53,
+      "ea_rd_bytes_mb": 5.48
+    },
+    {
+      "mode": 3,
+      "name": "hipHostRegister_Portable_ReadOnly",
+      "label": "`hipHostRegister` (`Portable | ReadOnly`)",
+      "lat_ns_med": 63.42,
+      "lat_ns_all": [
+        63.11,
+        63.42,
+        68.02,
+        63.29,
+        64.2
+      ],
+      "gl2_hit": 747105,
+      "gl2_miss": 36900,
+      "gl2_hit_pct": 95.29,
+      "ea_rd_bytes_mb": 4.7
+    },
+    {
+      "mode": 4,
+      "name": "hipHostMalloc_Default",
+      "label": "`hipHostMalloc` (`Default`)",
+      "lat_ns_med": 136.61,
+      "lat_ns_all": [
+        132.85,
+        135.94,
+        136.61,
+        144.42,
+        138.3
+      ],
+      "gl2_hit": 442,
+      "gl2_miss": 1100468,
+      "gl2_hit_pct": 0.04,
+      "ea_rd_bytes_mb": 70.44
+    },
+    {
+      "mode": 5,
+      "name": "hipHostMalloc_NonCoherent",
+      "label": "`hipHostMalloc` (`NonCoherent`)",
+      "lat_ns_med": 65.44,
+      "lat_ns_all": [
+        61.95,
+        65.44,
+        66.37,
+        62.2,
+        65.49
+      ],
+      "gl2_hit": 767765,
+      "gl2_miss": 8256,
+      "gl2_hit_pct": 98.94,
+      "ea_rd_bytes_mb": 1.05
+    },
+    {
+      "mode": 6,
+      "name": "hipMallocManaged_Default",
+      "label": "`hipMallocManaged` (raw)",
+      "lat_ns_med": 135.94,
+      "lat_ns_all": [
+        135.65,
+        135.94,
+        132.0,
+        144.49,
+        144.88
+      ],
+      "gl2_hit": 225,
+      "gl2_miss": 1100349,
+      "gl2_hit_pct": 0.02,
+      "ea_rd_bytes_mb": 70.43
+    },
+    {
+      "mode": 7,
+      "name": "hipMallocManaged_CoarseGrain",
+      "label": "`hipMallocManaged` + `CoarseGrain`",
+      "lat_ns_med": 63.27,
+      "lat_ns_all": [
+        63.27,
+        62.01,
+        65.72,
+        69.18,
+        61.77
+      ],
+      "gl2_hit": 757242,
+      "gl2_miss": 21034,
+      "gl2_hit_pct": 97.3,
+      "ea_rd_bytes_mb": 2.67
+    }
+  ],
+  "exp_b_slc_vs_dlc_l0_gl2": [
+    {
+      "pattern": 0,
+      "mode": 0,
+      "name": "single_b128_cached",
+      "pattern_label": "1x `b128` / line (64 MiB)",
+      "mode_label": "Cached",
+      "logical_mib": 64.0,
+      "stream_gbs_med": 223.05,
+      "stream_gbs_all": [
+        234.62,
+        229.27,
+        223.05,
+        219.81,
+        210.41
+      ],
+      "hot_probe_gbs_med": 204.11,
+      "hot_probe_gbs_all": [
+        211.63,
+        205.11,
+        204.11,
+        202.93,
+        190.31
+      ],
+      "gl2_hit_pct": 0.24,
+      "ea_rd_mib": 64.0,
+      "ea_amp_factor": 1.0,
+      "xor_checksum": "c0000000"
+    },
+    {
+      "pattern": 0,
+      "mode": 1,
+      "name": "single_b128_nt_builtin",
+      "pattern_label": "1x `b128` / line (64 MiB)",
+      "mode_label": "`__builtin_nontemporal_load` (`slc dlc`)",
+      "logical_mib": 64.0,
+      "stream_gbs_med": 234.99,
+      "stream_gbs_all": [
+        234.99,
+        234.99,
+        236.94,
+        233.97,
+        225.57
+      ],
+      "hot_probe_gbs_med": 703.77,
+      "hot_probe_gbs_all": [
+        730.78,
+        729.48,
+        703.77,
+        612.33,
+        629.8
+      ],
+      "gl2_hit_pct": 0.24,
+      "ea_rd_mib": 64.0,
+      "ea_amp_factor": 1.0,
+      "xor_checksum": "c0000000"
+    },
+    {
+      "pattern": 0,
+      "mode": 2,
+      "name": "single_b128_isa_dlc",
+      "pattern_label": "1x `b128` / line (64 MiB)",
+      "mode_label": "ISA `dlc` only (no `slc`)",
+      "logical_mib": 64.0,
+      "stream_gbs_med": 227.44,
+      "stream_gbs_all": [
+        224.55,
+        230.25,
+        229.93,
+        227.44,
+        227.41
+      ],
+      "hot_probe_gbs_med": 732.02,
+      "hot_probe_gbs_all": [
+        730.75,
+        742.39,
+        742.39,
+        730.75,
+        732.02
+      ],
+      "gl2_hit_pct": 0.24,
+      "ea_rd_mib": 64.0,
+      "ea_amp_factor": 1.0,
+      "xor_checksum": "c0000000"
+    },
+    {
+      "pattern": 1,
+      "mode": 0,
+      "name": "intrawave_4xb32_cached",
+      "pattern_label": "4x `b32` intra-wave L0 (64 MiB)",
+      "mode_label": "Cached",
+      "logical_mib": 64.0,
+      "stream_gbs_med": 235.98,
+      "stream_gbs_all": [
+        235.98,
+        234.33,
+        236.41,
+        221.84,
+        236.48
+      ],
+      "hot_probe_gbs_med": 212.92,
+      "hot_probe_gbs_all": [
+        212.92,
+        213.9,
+        214.66,
+        210.99,
+        211.42
+      ],
+      "gl2_hit_pct": 0.24,
+      "ea_rd_mib": 64.0,
+      "ea_amp_factor": 1.0,
+      "xor_checksum": "c0000000"
+    },
+    {
+      "pattern": 1,
+      "mode": 1,
+      "name": "intrawave_4xb32_nt",
+      "pattern_label": "4x `b32` intra-wave L0 (64 MiB)",
+      "mode_label": "`__builtin_nontemporal_load` (`slc dlc`)",
+      "logical_mib": 64.0,
+      "stream_gbs_med": 235.75,
+      "stream_gbs_all": [
+        235.75,
+        234.04,
+        230.44,
+        235.98,
+        235.81
+      ],
+      "hot_probe_gbs_med": 732.02,
+      "hot_probe_gbs_all": [
+        738.47,
+        733.33,
+        732.02,
+        707.33,
+        714.56
+      ],
+      "gl2_hit_pct": 0.24,
+      "ea_rd_mib": 64.0,
+      "ea_amp_factor": 1.0,
+      "xor_checksum": "c0000000"
+    },
+    {
+      "pattern": 1,
+      "mode": 2,
+      "name": "intrawave_4xb32_dlc",
+      "pattern_label": "4x `b32` intra-wave L0 (64 MiB)",
+      "mode_label": "ISA `dlc` only (no `slc`)",
+      "logical_mib": 64.0,
+      "stream_gbs_med": 229.11,
+      "stream_gbs_all": [
+        235.98,
+        233.16,
+        222.37,
+        229.11,
+        227.07
+      ],
+      "hot_probe_gbs_med": 641.38,
+      "hot_probe_gbs_all": [
+        730.75,
+        710.93,
+        614.12,
+        641.38,
+        614.12
+      ],
+      "gl2_hit_pct": 0.24,
+      "ea_rd_mib": 64.0,
+      "ea_amp_factor": 1.0,
+      "xor_checksum": "c0000000"
+    },
+    {
+      "pattern": 2,
+      "mode": 0,
+      "name": "gl2_halfline_cached",
+      "pattern_label": "2-pass 1.5 MiB GL2 reuse (60 MiB)",
+      "mode_label": "Cached",
+      "logical_mib": 60.0,
+      "stream_gbs_med": 229.46,
+      "stream_gbs_all": [
+        229.23,
+        235.05,
+        225.19,
+        232.96,
+        229.46
+      ],
+      "hot_probe_gbs_med": 211.84,
+      "hot_probe_gbs_all": [
+        209.1,
+        213.46,
+        212.6,
+        211.52,
+        211.84
+      ],
+      "gl2_hit_pct": 43.27,
+      "ea_rd_mib": 64.94,
+      "ea_amp_factor": 1.08,
+      "xor_checksum": "a4c00000"
+    },
+    {
+      "pattern": 2,
+      "mode": 1,
+      "name": "gl2_halfline_nt",
+      "pattern_label": "2-pass 1.5 MiB GL2 reuse (60 MiB)",
+      "mode_label": "`__builtin_nontemporal_load` (`slc dlc`)",
+      "logical_mib": 60.0,
+      "stream_gbs_med": 123.32,
+      "stream_gbs_all": [
+        123.32,
+        120.53,
+        125.46,
+        120.9,
+        123.36
+      ],
+      "hot_probe_gbs_med": 730.75,
+      "hot_probe_gbs_all": [
+        730.75,
+        735.84,
+        729.48,
+        734.59,
+        728.21
+      ],
+      "gl2_hit_pct": 6.47,
+      "ea_rd_mib": 112.28,
+      "ea_amp_factor": 1.87,
+      "xor_checksum": "a4c00000"
+    },
+    {
+      "pattern": 2,
+      "mode": 2,
+      "name": "gl2_halfline_dlc",
+      "pattern_label": "2-pass 1.5 MiB GL2 reuse (60 MiB)",
+      "mode_label": "ISA `dlc` only (no `slc`)",
+      "logical_mib": 60.0,
+      "stream_gbs_med": 197.09,
+      "stream_gbs_all": [
+        197.09,
+        188.51,
+        206.75,
+        187.37,
+        212.85
+      ],
+      "hot_probe_gbs_med": 729.48,
+      "hot_probe_gbs_all": [
+        738.47,
+        730.75,
+        726.95,
+        729.48,
+        729.48
+      ],
+      "gl2_hit_pct": 42.9,
+      "ea_rd_mib": 64.64,
+      "ea_amp_factor": 1.08,
+      "xor_checksum": "a4c00000"
+    }
+  ],
+  "exp_b_checksums_verified": {
+    "0": "c0000000",
+    "1": "c0000000",
+    "2": "a4c00000"
+  },
+  "isa_verified": {
+    "gl2_halfline_cached": [
+      "global_load_b128 v[3:6], v[3:4], off",
+      "global_load_b128 v[3:6], v[3:4], off offset:32"
+    ],
+    "gl2_halfline_nt": [
+      "global_load_b128 v[3:6], v[3:4], off slc dlc",
+      "global_load_b128 v[3:6], v[3:4], off offset:32 slc dlc"
+    ],
+    "gl2_halfline_dlc": [
+      "global_load_b128 v[3:6], v[7:8], off dlc",
+      "global_load_b128 v[3:6], v[7:8], off dlc"
+    ],
+    "intrawave_4xb32_nt": [
+      "global_load_b32 v6, v[4:5], off offset:-32 slc dlc",
+      "global_load_b32 v7, v[4:5], off offset:-16 slc dlc",
+      "global_load_b32 v8, v[4:5], off slc dlc",
+      "global_load_b32 v9, v[4:5], off offset:16 slc dlc"
+    ],
+    "intrawave_4xb32_dlc": [
+      "global_load_b32 v9, v[7:8], off dlc",
+      "global_load_b32 v10, v[7:8], off offset:16 dlc",
+      "global_load_b32 v11, v[7:8], off offset:32 dlc",
+      "global_load_b32 v12, v[7:8], off offset:48 dlc"
+    ]
+  }
+}

@@ -22,7 +22,7 @@ and `power_dpm_force_performance_level=auto`. Timings are observations on this
 machine; board PPT limits, BIOS AGESA versions, and DPM settings can shift
 clocks and crossovers on other systems.
 
-**Checked offline.** All thirteen measurement tables below are rebuilt directly from
+**Checked offline.** All fifteen measurement tables below are rebuilt directly from
 `results/*.json` by the Python standard library. The unit tests compare them
 verbatim against this page and include negative controls that reject corrupted
 hit rates, swapped baselines, missing THP verification, or broken coherence controls.
@@ -181,6 +181,43 @@ Three mechanisms are isolated cleanly:
    allocation (184.5 GB/s) and leaves the hot buffer at 770.4 GB/s.
 4. **CPU traffic evicts GPU MALL residency.** A 128 MiB 16-thread CPU stream
    drops the GPU hot probe from 732.6 to 211.4 GB/s.
+5. **Why `slc dlc` (`__builtin_nontemporal_load`) differs from ISA `dlc`-only
+   between L0 and GL2.** On `gfx1151`, `glc` controls the 32 KiB per-CU L0
+   vector cache, `slc` bypasses GL1/GL2, and `dlc` sets MALL no-allocate-on-miss.
+   A three-pattern control (`probes/probe_coherence_escape_and_slc_refetch.py`,
+   clean-flushed via a separate 128 MiB buffer, with bit-exact XOR checksum
+   parity across all three load modes in every pattern) separates all three
+   levels:
+   - Single wide `b128` scan (64 MiB) and intra-wave `4x b32` loads on the same
+     64 B line both hold `1.00x` EA traffic (`64.00 MiB`) across all three
+     modes because `slc dlc` without `glc` still hits the 32 KiB per-CU L0.
+   - Once reuse spills the 32 KiB L0 while remaining inside the 2 MiB GL2
+     (single-launch 2-pass scan: 24 blocks x 64 KiB/block = 1.5 MiB active,
+     Pass 0 reads low 32 B of each 64 B line, `__syncthreads()`, Pass 1 reads
+     high 32 B, looped over 40 tiles = 60 MiB), `__builtin_nontemporal_load`
+     (`slc dlc`) collapses GL2 hit rate from `43.27%` to `6.47%`, inflates EA
+     reads to `112.28 MiB` (`1.87x`), and nearly halves stream bandwidth
+     (`229.46 -> 123.32 GB/s`).
+   - Emitting ISA `dlc` alone (`global_load_b128 ... off dlc`, without `slc`)
+     restores full GL2 reuse (`42.90%` GL2 hit, `64.64 MiB` / `1.08x` EA) while
+     retaining 16 MiB MALL hot-buffer protection (`729.48 GB/s` vs. `211.84 GB/s`
+     cached). The same GL2-bypass cost appears in real inference code: applying
+     `__builtin_nontemporal_load` (`slc dlc`) to quantized weight reads in
+     `llama.cpp` `mmvq` raised `GL2C_EA_RDREQ_128B` by `+1.86%` (matching
+     `+13.67M` extra `amd_df` MALL misses) and regressed decode by `-0.8%` to
+     `-4.9%` across `MXFP4`, `IQ4_NL`, and `Q4_K`.
+
+| Access pattern | Load modifier | Stream (GB/s) | Hot 16 MiB probe (GB/s) | GL2 hit (%) | EA read (MiB) | EA amp |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1x `b128` / line (64 MiB) | Cached | 223.05 | 204.11 | 0.24 | 64.00 | 1.00x |
+| 1x `b128` / line (64 MiB) | `__builtin_nontemporal_load` (`slc dlc`) | 234.99 | 703.77 | 0.24 | 64.00 | 1.00x |
+| 1x `b128` / line (64 MiB) | ISA `dlc` only (no `slc`) | 227.44 | 732.02 | 0.24 | 64.00 | 1.00x |
+| 4x `b32` intra-wave L0 (64 MiB) | Cached | 235.98 | 212.92 | 0.24 | 64.00 | 1.00x |
+| 4x `b32` intra-wave L0 (64 MiB) | `__builtin_nontemporal_load` (`slc dlc`) | 235.75 | 732.02 | 0.24 | 64.00 | 1.00x |
+| 4x `b32` intra-wave L0 (64 MiB) | ISA `dlc` only (no `slc`) | 229.11 | 641.38 | 0.24 | 64.00 | 1.00x |
+| 2-pass 1.5 MiB GL2 reuse (60 MiB) | Cached | 229.46 | 211.84 | 43.27 | 64.94 | 1.08x |
+| 2-pass 1.5 MiB GL2 reuse (60 MiB) | `__builtin_nontemporal_load` (`slc dlc`) | 123.32 | 730.75 | 6.47 | 112.28 | 1.87x |
+| 2-pass 1.5 MiB GL2 reuse (60 MiB) | ISA `dlc` only (no `slc`) | 197.09 | 729.48 | 42.90 | 64.64 | 1.08x |
 
 When `amd-uncore` is unavailable, GPU-side `GL1C_GL2_REQ_READ_LATENCY / GL1C_REQ_MISS`
 normalized by effective GFX clock (`GRBM_COUNT / kernel_us`) also separates GL2,
@@ -197,9 +234,11 @@ MALL, and LPDDR5X tiers cleanly even when `DPM=auto` lowers SCLK on one tier:
 | 128 MiB (LPDDR5X) | 220.7 | 1368 | 0.0 | 0.00 | 825.6 | 7.66 | 98.8 |
 | 128 MiB non-temporal | 245.2 | 2829 | 0.0 | 0.51 | 762.6 | 7.87 | 98.8 |
 
-**Rerun.** `python3 probes/probe_mall_and_tlb.py` and
+**Rerun.** `python3 probes/probe_mall_and_tlb.py`,
+`python3 probes/probe_coherence_escape_and_slc_refetch.py`, and
 `python3 probes/probe_pmu_rocm102.py`. Data:
 [`results/mall_bypass_and_gpu_tlb.json`](../results/mall_bypass_and_gpu_tlb.json),
+[`results/coherence_escape_and_slc_refetch.json`](../results/coherence_escape_and_slc_refetch.json),
 [`results/pmu_rocm102_audit.json`](../results/pmu_rocm102_audit.json).
 
 **Limits.** On ARM14 (CPU stream), the separate `rocprofv3` PMC replay ran
@@ -208,6 +247,11 @@ without re-triggering the host CPU interferer, so the archived `GL1` latency
 the evicted state seen in the bare runs (`[198.3, 199.8, 211.4, 542.1, 585.9]`
 GB/s). On `128 MiB` cached in the 8-tier sweep, `DPM=auto` dropped effective
 SCLK to 1368 MHz; clock normalization corrects latency in ns, not raw cycles.
+In the `gl2_halfline` control, inline-asm `s_waitcnt vmcnt(0)` inside
+`load_b128_dlc` prevents the compiler from overlapping loop index arithmetic
+with the load, leaving `gl2_halfline_dlc` stream throughput slightly below
+cached (`197.09` vs. `229.46 GB/s`) even though `GL2` hit rate (`42.90%` vs.
+`43.27%`) and `EA` reads (`64.64` vs. `64.94 MiB`, both `1.08x`) match.
 
 ---
 
@@ -264,11 +308,25 @@ pointer chasing isolates page-size effects from uncoalesced write amplification:
 | `mmap` (4 KiB) + `hipHostRegister` | 132.44 | 135.56 | 146.85 | 137.49 | 0.00 | 0.00 | 0.00 | 8.02 |
 
    `hipHostMalloc` (default) and `hipHostRegister` (even with 4096 MiB verified 2 MiB THP) record `0.00%` `GL1` and `0.00%` `GL2` hits across every span (`204,112` to `210,250` `GL2C` misses, `0` hits), sending every load out to the 32 MiB MALL (`131` to `149 ns` even at 16 MiB / 8 nodes). Switching one flag (`hipHostMallocNonCoherent`) restores `99.99%` `GL1` and `99.00%` `GL2` hits and matches `hipMalloc` across the full range (`36.86 / 77.42 / 140.37 ns`).
-4. **Refined `UTCL1` / `UTCL2` interpretation.** The same PMC check also refines our initial `hipMalloc` 2 MiB-stride attribution: on `hipMalloc` and `hipHostMallocNonCoherent`, `GL1` drops from `99.99%` (16 MiB) to `0.00%` (512 MiB) because 2 MiB stride aliases into `GL1C` sets, and `GL2` drops from `99.02%` (2048 MiB) to `48.30%` (4096 MiB) from `GL2C` set aliasing. On the coherent allocators (`GL1 = GL2 = 0%` at every span), the pure `UTCL2` 1024-entry (`2 GiB`) miss step is isolated cleanly without cache confounding: `UTCL2` busy jumps from `0.62..0.68%` to `18.20..18.84%` at 4096 MiB and latency increases by `+26.9` to `+31.2 ns` (`144.6 -> 171.5 ns`; `146.4 -> 177.6 ns`).
+4. **ROCm 10.2 coherence escape hatches (`hipHostRegisterReadOnly` and `hipMemAdviseSetCoarseGrain`).** A dedicated 8-arm `512 KiB` GL2-resident chase (`probes/probe_coherence_escape_and_slc_refetch.py`) verifies two additional standard-HIP paths that escape the `0% GL2` coherent mapping on ROCm 10.2: registering host memory with `hipHostRegisterReadOnly` (alone or combined with `hipHostRegisterPortable`) and advising managed memory with `hipMemAdvise(..., hipMemAdviseSetCoarseGrain, 0)`. Both restore `94.53%` to `97.30%` GL2 hits, cut EA traffic 13x to 26x, and match `hipMalloc` latency (`63.27` to `68.62 ns` vs. `62.89 ns`), whereas default `hipHostRegister`, default `hipHostMalloc`, and raw `hipMallocManaged` all stay at `0.02%` to `0.07%` GL2 (`126.30` to `136.61 ns`, `70.43` to `70.45 MB` EA):
 
-**Rerun.** `python3 probes/probe_mall_and_tlb.py` and `python3 probes/probe_gtt_coherence_gap.py`. Data:
+| Allocator / flags (512 KiB) | Latency (ns) | GL2 hit (%) | EA read (MB) |
+| --- | ---: | ---: | ---: |
+| `hipMalloc` | 62.89 | 97.29 | 2.69 |
+| `hipHostRegister` (`Default`) | 126.30 | 0.07 | 70.45 |
+| `hipHostRegister` (`ReadOnly`) | 68.62 | 94.53 | 5.48 |
+| `hipHostRegister` (`Portable` + `ReadOnly`) | 63.42 | 95.29 | 4.70 |
+| `hipHostMalloc` (`Default`) | 136.61 | 0.04 | 70.44 |
+| `hipHostMalloc` (`NonCoherent`) | 65.44 | 98.94 | 1.05 |
+| `hipMallocManaged` (raw) | 135.94 | 0.02 | 70.43 |
+| `hipMallocManaged` + `CoarseGrain` | 63.27 | 97.30 | 2.67 |
+
+5. **Refined `UTCL1` / `UTCL2` interpretation.** The same PMC check also refines our initial `hipMalloc` 2 MiB-stride attribution: on `hipMalloc` and `hipHostMallocNonCoherent`, `GL1` drops from `99.99%` (16 MiB) to `0.00%` (512 MiB) because 2 MiB stride aliases into `GL1C` sets, and `GL2` drops from `99.02%` (2048 MiB) to `48.30%` (4096 MiB) from `GL2C` set aliasing. On the coherent allocators (`GL1 = GL2 = 0%` at every span), the pure `UTCL2` 1024-entry (`2 GiB`) miss step is isolated cleanly without cache confounding: `UTCL2` busy jumps from `0.62..0.68%` to `18.20..18.84%` at 4096 MiB and latency increases by `+26.9` to `+31.2 ns` (`144.6 -> 171.5 ns`; `146.4 -> 177.6 ns`).
+
+**Rerun.** `python3 probes/probe_mall_and_tlb.py`, `python3 probes/probe_gtt_coherence_gap.py`, and `python3 probes/probe_coherence_escape_and_slc_refetch.py`. Data:
 [`results/mall_bypass_and_gpu_tlb.json`](../results/mall_bypass_and_gpu_tlb.json),
-[`results/gtt_coherence_gap.json`](../results/gtt_coherence_gap.json).
+[`results/gtt_coherence_gap.json`](../results/gtt_coherence_gap.json),
+[`results/coherence_escape_and_slc_refetch.json`](../results/coherence_escape_and_slc_refetch.json).
 
 **Limits.** On `mmap_4K_reg`, 4096 MiB latency (137.49 ns, `UTCL2` busy 8.02%) is lower than at 2048 MiB (146.85 ns) because single-thread serial chasing under `DPM=auto` can shift clock state slightly between short runs; the `UTCL2` 1024-entry step is established on the 2 MiB-backed coherent arms (`hipHostMalloc` and `mmap_2M_THP_reg`).
 

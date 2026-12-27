@@ -8,7 +8,7 @@ From the repository root with Git and Python 3.10+ (standard library only):
 python3 -I tools/check_project.py
 ```
 
-This verifies relative file links across all tracked guides, rebuilds the thirteen
+This verifies relative file links across all tracked guides, rebuilds the fifteen
 published tables in [docs/findings.md](docs/findings.md) verbatim from
 `results/*.json`, cross-checks the 255-counter catalog against the raw audit,
 runs the positive and negative unit tests in `tests/`, and checks GFM tables,
@@ -63,6 +63,9 @@ python3 probes/probe_tiled_gemm_crossover.py
 
 # 8. Interleaved AB/BA DPM=auto vs. high sweep (restores auto on exit; optional ATLAS_LLAMA_BENCH + ATLAS_DPM_MODELS)
 python3 probes/probe_dpm_abba.py
+
+# 9. ROCm 10.2 coherence escape hatches (ReadOnly / CoarseGrain / NonCoherent) and L0 vs. GL2 slc dlc vs. ISA dlc-only
+python3 probes/probe_coherence_escape_and_slc_refetch.py
 ```
 
 ## 4. Optional LLM profiling (`NemoChonk-95B` / `llama-bench`)

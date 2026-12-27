@@ -426,6 +426,118 @@ def table_dpm_abba(data: dict) -> str:
     return "\n".join(lines)
 
 
+def table_coherence_escape(data: dict) -> str:
+    rows = data["exp_a_coherence_escape_512kib"]
+    if len(rows) != 8:
+        raise ValueError(f"Expected 8 coherence escape rows, found {len(rows)}")
+    by_name = {r["name"]: r for r in rows}
+    cached_arms = (
+        "hipMalloc",
+        "hipHostRegister_ReadOnly",
+        "hipHostRegister_Portable_ReadOnly",
+        "hipHostMalloc_NonCoherent",
+        "hipMallocManaged_CoarseGrain",
+    )
+    coherent_arms = (
+        "hipHostRegister_Default",
+        "hipHostMalloc_Default",
+        "hipMallocManaged_Default",
+    )
+    for name in cached_arms:
+        r = by_name[name]
+        if float(r["gl2_hit_pct"]) < 90.0 or float(r["lat_ns_med"]) >= 85.0:
+            raise ValueError(
+                f"Cached/escape arm {name} must restore GL2 caching (>=90%) and <85 ns, "
+                f"got GL2={r['gl2_hit_pct']}% lat={r['lat_ns_med']} ns"
+            )
+    for name in coherent_arms:
+        r = by_name[name]
+        if float(r["gl2_hit_pct"]) >= 1.0 or float(r["lat_ns_med"]) <= 110.0:
+            raise ValueError(
+                f"Coherent arm {name} must bypass GL2 (<1%) and exceed 110 ns, "
+                f"got GL2={r['gl2_hit_pct']}% lat={r['lat_ns_med']} ns"
+            )
+    labels = {
+        "hipMalloc": "`hipMalloc`",
+        "hipHostRegister_Default": "`hipHostRegister` (`Default`)",
+        "hipHostRegister_ReadOnly": "`hipHostRegister` (`ReadOnly`)",
+        "hipHostRegister_Portable_ReadOnly": "`hipHostRegister` (`Portable` + `ReadOnly`)",
+        "hipHostMalloc_Default": "`hipHostMalloc` (`Default`)",
+        "hipHostMalloc_NonCoherent": "`hipHostMalloc` (`NonCoherent`)",
+        "hipMallocManaged_Default": "`hipMallocManaged` (raw)",
+        "hipMallocManaged_CoarseGrain": "`hipMallocManaged` + `CoarseGrain`",
+    }
+    lines = [
+        "| Allocator / flags (512 KiB) | Latency (ns) | GL2 hit (%) | EA read (MB) |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for r in rows:
+        lat = check_positive_finite(float(r["lat_ns_med"]), f"{r['name']} lat_ns_med")
+        ea = check_positive_finite(float(r["ea_rd_bytes_mb"]), f"{r['name']} ea_rd_bytes_mb")
+        lines.append(f"| {labels[r['name']]} | {lat:.2f} | {float(r['gl2_hit_pct']):.2f} | {ea:.2f} |")
+    return "\n".join(lines)
+
+
+def table_slc_vs_dlc_l0_gl2(data: dict) -> str:
+    rows = data["exp_b_slc_vs_dlc_l0_gl2"]
+    if len(rows) != 9:
+        raise ValueError(f"Expected 9 slc-vs-dlc rows, found {len(rows)}")
+    by_name = {r["name"]: r for r in rows}
+    by_pat: dict[int, set[str]] = {}
+    for r in rows:
+        chk = str(r.get("xor_checksum", ""))
+        if not chk or chk == "00000000":
+            raise ValueError(f"Missing or zero XOR checksum in {r['name']}")
+        by_pat.setdefault(int(r["pattern"]), set()).add(chk)
+        hot = check_positive_finite(float(r["hot_probe_gbs_med"]), f"{r['name']} hot_probe_gbs_med")
+        if int(r["mode"]) == 0:
+            if hot > 260.0:
+                raise ValueError(f"Cached arm {r['name']} should evict MALL (<=260 GB/s), got {hot}")
+        else:
+            if hot < 550.0:
+                raise ValueError(f"dlc arm {r['name']} must protect hot 16 MiB MALL (>=550 GB/s), got {hot}")
+    for pat, chks in by_pat.items():
+        if len(chks) != 1:
+            raise ValueError(f"XOR checksum mismatch across modes in pattern {pat}: {sorted(chks)}")
+    for name in (
+        "single_b128_cached",
+        "single_b128_nt_builtin",
+        "single_b128_isa_dlc",
+        "intrawave_4xb32_cached",
+        "intrawave_4xb32_nt",
+        "intrawave_4xb32_dlc",
+    ):
+        if float(by_name[name]["ea_amp_factor"]) > 1.02:
+            raise ValueError(f"Expected ~1.00x EA on {name}, got {by_name[name]['ea_amp_factor']}x")
+    nt_gl2 = by_name["gl2_halfline_nt"]
+    if float(nt_gl2["ea_amp_factor"]) < 1.75 or float(nt_gl2["gl2_hit_pct"]) > 10.0:
+        raise ValueError(
+            f"slc dlc must bypass GL2 on gl2_halfline (>=1.75x EA, <=10% GL2), "
+            f"got {nt_gl2['ea_amp_factor']}x and {nt_gl2['gl2_hit_pct']}%"
+        )
+    for name in ("gl2_halfline_cached", "gl2_halfline_dlc"):
+        r = by_name[name]
+        if float(r["ea_amp_factor"]) > 1.15 or float(r["gl2_hit_pct"]) < 40.0:
+            raise ValueError(
+                f"{name} must keep GL2 reuse (<=1.15x EA, >=40% GL2), "
+                f"got {r['ea_amp_factor']}x and {r['gl2_hit_pct']}%"
+            )
+    lines = [
+        "| Access pattern | Load modifier | Stream (GB/s) | Hot 16 MiB probe (GB/s) | GL2 hit (%) | EA read (MiB) | EA amp |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in rows:
+        st = check_positive_finite(float(r["stream_gbs_med"]), f"{r['name']} stream_gbs_med")
+        hp = check_positive_finite(float(r["hot_probe_gbs_med"]), f"{r['name']} hot_probe_gbs_med")
+        ea = check_positive_finite(float(r["ea_rd_mib"]), f"{r['name']} ea_rd_mib")
+        amp = check_positive_finite(float(r["ea_amp_factor"]), f"{r['name']} ea_amp_factor")
+        lines.append(
+            f"| {r['pattern_label']} | {r['mode_label']} | {st:.2f} | {hp:.2f} | "
+            f"{float(r['gl2_hit_pct']):.2f} | {ea:.2f} | {amp:.2f}x |"
+        )
+    return "\n".join(lines)
+
+
 def all_tables() -> dict[str, str]:
     df = json.loads((RESULTS / "df_mall_direct_counters.json").read_text(encoding="utf-8"))
     mt = json.loads((RESULTS / "mall_bypass_and_gpu_tlb.json").read_text(encoding="utf-8"))
@@ -435,6 +547,7 @@ def all_tables() -> dict[str, str]:
     gtt = json.loads((RESULTS / "gtt_coherence_gap.json").read_text(encoding="utf-8"))
     tgemm = json.loads((RESULTS / "tiled_gemm_crossover.json").read_text(encoding="utf-8"))
     dpm = json.loads((RESULTS / "dpm_abba_sweep.json").read_text(encoding="utf-8"))
+    coh = json.loads((RESULTS / "coherence_escape_and_slc_refetch.json").read_text(encoding="utf-8"))
     if struct.calcsize(GPU_METRICS_V3_0_FMT) != 264:
         raise ValueError(f"gpu_metrics_v3_0 struct size must be 264 B, got {struct.calcsize(GPU_METRICS_V3_0_FMT)}")
     return {
@@ -442,9 +555,11 @@ def all_tables() -> dict[str, str]:
         "df_8pmc": table_df_8pmc(df),
         "mall_bypass": table_mall_bypass(mt),
         "dlc_hit_control": table_dlc_hit_control(mt),
+        "slc_vs_dlc_l0_gl2": table_slc_vs_dlc_l0_gl2(coh),
         "gpu_tiers": table_gpu_tiers(pmu),
         "allocators": table_allocators(mt),
         "gtt_coherence": table_gtt_coherence(gtt),
+        "coherence_escape": table_coherence_escape(coh),
         "lds": table_lds(lds),
         "compute": table_compute(lds),
         "small_gemm": table_small_gemm(lds),

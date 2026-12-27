@@ -54,11 +54,21 @@ is also worth re-checking on future ROCm releases.
 
 ## Recently resolved
 
-- **57.5 ns 2 GiB chase gap on `hipHostRegister` / `hipHostMalloc`:** Resolved
+- **57.5 ns 2 GiB chase gap and ROCm 10.2 coherence escape hatches:** Resolved
   in [Findings, Section 3](findings.md#3-how-large-are-utcl1-and-utcl2-and-how-do-gtt-allocators-differ)
-  (`probes/probe_gtt_coherence_gap.py`). Caused by coherent `MTYPE` bypassing
-  GPU `GL1`/`GL2` (`0.00%` hit rate); `hipHostMallocNonCoherent` restores
-  `99.0%` `GL2` hits and matches `hipMalloc` (`77.4` vs. `84.6 ns`).
+  (`probes/probe_gtt_coherence_gap.py`, `probes/probe_coherence_escape_and_slc_refetch.py`).
+  Caused by coherent `MTYPE` bypassing GPU `GL1`/`GL2` (`0.00%` hit rate); on
+  ROCm 10.2, `hipHostMallocNonCoherent` (`98.9..99.0%` GL2),
+  `hipHostRegisterReadOnly` (`94.5..95.3%` GL2), and `hipMallocManaged` +
+  `hipMemAdviseSetCoarseGrain` (`97.3%` GL2) all restore full GL2 caching and
+  match `hipMalloc`.
+- **`slc dlc` (`__builtin_nontemporal_load`) vs. ISA `dlc`-only across L0 and GL2:**
+  Resolved in [Findings, Section 2](findings.md#2-which-cache-modifier-keeps-streaming-traffic-out-of-mall)
+  (`probes/probe_coherence_escape_and_slc_refetch.py`). Proves `slc dlc`
+  without `glc` still hits the 32 KiB per-CU L0 (`1.00x` EA) but bypasses the
+  2 MiB GL2 (`6.47%` GL2, `1.87x` EA on 1.5 MiB 2-pass reuse), whereas ISA
+  `dlc` alone keeps both GL2 hits (`42.90%`, `1.08x` EA) and 16 MiB MALL
+  protection (`729.5 GB/s`).
 - **Tiled `WMMA` vs. `SUDOT4` vs. `rocBLAS` / `hipBLASLt` crossover (`M = 1..256`):**
   Resolved in [Findings, Section 5](findings.md#5-what-are-the-compute-peaks-vgpr-cliff-and-untiled-small-gemm-crossover)
   (`probes/probe_tiled_gemm_crossover.py`). LDS tiling eliminates the `M >= 64`
