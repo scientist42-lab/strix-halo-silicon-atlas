@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 465" width="1020" height="465">
+  <rect x="0.5" y="0.5" width="1019" height="464" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="24" y="30" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1e3a5f">Figure 4. Strix Halo Full-Stack Telemetry Architecture (ROCm 10.2 GPU PMU + Data Fabric + Zen 5 Host)</text>
+  <text x="24" y="48" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748b">Verified hardware PMC slot limits per pass [slots] and live/total raw counter counts (173/255 live, 0 errors across all 13 GPU blocks).</text>
+  <line x1="24" y1="58" x2="996" y2="58" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="24" y="78" width="220" height="154" rx="5" fill="#f8fafc" stroke="#1e3a5f" stroke-width="1.4"/>
+  <rect x="24" y="78" width="220" height="24" rx="5" fill="#1e3a5f"/>
+  <rect x="24" y="96" width="220" height="6" fill="#1e3a5f"/>
+  <text x="34" y="94" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff">1. GPU Front-End &amp; Global</text>
+  <text x="34" y="120" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">CPC   [2]  15/23  ME1, UTCL1</text>
+  <text x="34" y="136" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">CPF   [1]   1/1   Fetch busy</text>
+  <text x="34" y="152" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">SPI   [6]   1/16* SPI_BUSY</text>
+  <text x="34" y="168" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">GRBM  [2]  10/11  UTCL2, EA</text>
+  <text x="34" y="184" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155"></text>
+  <text x="34" y="200" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">*15 SPI_CSN=0 (no DEBUG_PIPE)</text>
+  <text x="34" y="216" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">ATT/SQTT: LIVE, PC-Smp: NO</text>
+  <rect x="268" y="78" width="232" height="154" rx="5" fill="#f8fafc" stroke="#2b6cb0" stroke-width="1.4"/>
+  <rect x="268" y="78" width="232" height="24" rx="5" fill="#2b6cb0"/>
+  <rect x="268" y="96" width="232" height="6" fill="#2b6cb0"/>
+  <text x="278" y="94" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff">2. Shader Core (20 WGP / 40 CU)</text>
+  <text x="278" y="120" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">SQ    [8]  66/92  Stalls, VOPD</text>
+  <text x="278" y="136" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">SQG   [8]   6/9   WGP busy</text>
+  <text x="278" y="152" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">TA    [2]  12/15  Addr, stall</text>
+  <text x="278" y="168" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">TD    [2]   6/10  TC RAM stall</text>
+  <text x="278" y="184" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155"></text>
+  <text x="278" y="200" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">SQ_WAIT_* / LDS: 1-cycle unit</text>
+  <text x="278" y="216" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">WMMA raw PMCs: 0 (use --att)</text>
+  <rect x="524" y="78" width="238" height="154" rx="5" fill="#f8fafc" stroke="#0f766e" stroke-width="1.4"/>
+  <rect x="524" y="78" width="238" height="24" rx="5" fill="#0f766e"/>
+  <rect x="524" y="96" width="238" height="6" fill="#0f766e"/>
+  <text x="534" y="94" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff">3. GPU Cache &amp; External Agent</text>
+  <text x="534" y="120" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">TCP   [4]  15/15  L0 32K/CU</text>
+  <text x="534" y="136" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">GL1C  [4]  17/22  L1 1M, Lat</text>
+  <text x="534" y="152" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">GL1A  [2]   2/2   Ret arbiter</text>
+  <text x="534" y="168" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">GL2C  [4]  18/22  GL2 2M (#2352 OK)</text>
+  <text x="534" y="184" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">GCEA  [2]  16/17  32B/64B beats</text>
+  <text x="534" y="200" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155"></text>
+  <text x="534" y="216" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">Upstream of MALL (DRAM = all)</text>
+  <rect x="786" y="78" width="210" height="154" rx="5" fill="#f8fafc" stroke="#b45309" stroke-width="1.4"/>
+  <rect x="786" y="78" width="210" height="24" rx="5" fill="#b45309"/>
+  <rect x="786" y="96" width="210" height="6" fill="#b45309"/>
+  <text x="796" y="94" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff">4. Data Fabric &amp; 32M MALL</text>
+  <text x="796" y="120" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">amd_df (16x CS, 2M/CS)</text>
+  <text x="796" y="136" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">ev=0x005+k*0x40:</text>
+  <text x="796" y="152" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">  um=0x20 : Total CS (64B)</text>
+  <text x="796" y="168" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">  um=0x08 : LPDDR5X Miss</text>
+  <text x="796" y="184" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">Hit% = 1 - (0x08 / 0x20)</text>
+  <text x="796" y="200" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155"></text>
+  <text x="796" y="216" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">amd_umc 0..15: BIOS-gated 0</text>
+  <line x1="244" y1="155" x2="262" y2="155" stroke="#334155" stroke-width="1.5"/>
+  <polygon points="268,155 260,151 260,159" fill="#334155"/>
+  <line x1="500" y1="155" x2="518" y2="155" stroke="#334155" stroke-width="1.5"/>
+  <polygon points="524,155 516,151 516,159" fill="#334155"/>
+  <line x1="762" y1="155" x2="780" y2="155" stroke="#334155" stroke-width="1.5"/>
+  <polygon points="786,155 778,151 778,159" fill="#334155"/>
+  <rect x="24" y="264" width="310" height="174" rx="5" fill="#f8fafc" stroke="#334155" stroke-width="1.4"/>
+  <rect x="24" y="264" width="310" height="24" rx="5" fill="#334155"/>
+  <rect x="24" y="282" width="310" height="6" fill="#334155"/>
+  <text x="34" y="280" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff">5. Zen 5 Host &amp; Uncore PMUs (Linux 7.3.9)</text>
+  <text x="34" y="306" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">cpu (Zen 5)  : 5/6 GP PMCs (nmi_wd=1)</text>
+  <text x="34" y="322" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">amd_l3       : 2x32M L3 hit &amp; Xi latency</text>
+  <text x="34" y="338" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">ibs_fetch/op : live mmap sample rings</text>
+  <text x="34" y="354" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">amd_iommu_0  : GTT DMA PTE hit/miss</text>
+  <text x="34" y="370" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">power / core : RAPL pkg (incl. GFX!) &amp; core</text>
+  <text x="34" y="386" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">gpu_metrics  : v3.0 264B zero-sudo SMU</text>
+  <text x="34" y="402" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">Fine-grain   : 423 ns 1-way atomic handoff</text>
+  <text x="34" y="418" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">XDNA2 NPU    : PCI c7:00.1 (no firmware)</text>
+  <rect x="358" y="264" width="310" height="174" rx="5" fill="#f8fafc" stroke="#1e3a5f" stroke-width="1.4"/>
+  <rect x="358" y="264" width="310" height="24" rx="5" fill="#1e3a5f"/>
+  <rect x="358" y="282" width="310" height="6" fill="#1e3a5f"/>
+  <text x="368" y="280" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff">6. ROCm 10.2 Profiling Support Matrix</text>
+  <text x="368" y="306" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">--kernel-trace   : LIVE (0 overhead gaps)</text>
+  <text x="368" y="322" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">--hip-graph-trace: LIVE (graph launch cnt)</text>
+  <text x="368" y="338" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">--pmc (app rep.) : LIVE (173/255, 0 errs)</text>
+  <text x="368" y="354" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">  *use GGML_CUDA_DISABLE_GRAPHS=1</text>
+  <text x="368" y="370" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">--att (SQTT)     : LIVE (ISA + stall cyc)</text>
+  <text x="368" y="386" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">--pc-sampling    : UNSUPPORTED (#3428)</text>
+  <text x="368" y="402" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">--replay-mode krn: SIGABRT (rc=-6)</text>
+  <text x="368" y="418" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">--spm-beta       : SIGABRT (rc=-6)</text>
+  <rect x="692" y="264" width="304" height="174" rx="5" fill="#f8fafc" stroke="#0f766e" stroke-width="1.4"/>
+  <rect x="692" y="264" width="304" height="24" rx="5" fill="#0f766e"/>
+  <rect x="692" y="282" width="304" height="6" fill="#0f766e"/>
+  <text x="702" y="280" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#ffffff">7. Key Verified Silicon Laws (gfx1151)</text>
+  <text x="702" y="306" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">MALL bypass : `dlc` bit (95-103% ret.)</text>
+  <text x="702" y="322" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">Dirty store : cached write -&gt; 95 GB/s</text>
+  <text x="702" y="338" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">CPU share   : 16T CPU evicts GPU MALL</text>
+  <text x="702" y="354" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">GPU TLB     : UTCL1=128, UTCL2=1024 (2M)</text>
+  <text x="702" y="370" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">LDS peak    : b64 8.26 TB/s (+8B pad)</text>
+  <text x="702" y="386" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">WMMA peak   : 56.5 TF/s BF16, 109 IU4</text>
+  <text x="702" y="402" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">VGPR wall   : flat &lt;=176, spill -50.5%</text>
+  <text x="702" y="418" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="10" fill="#334155">CPU vs GPU  : Zen 5 wins &lt;=256K..1M</text>
+</svg>
