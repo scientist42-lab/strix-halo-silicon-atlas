@@ -1,0 +1,25 @@
+{
+  "title": "AMD Strix Halo (gfx1151) Live-Silicon Microarchitecture and ROCm 10.2 PMU Atlas",
+  "upload_type": "dataset",
+  "description": "Direct live-silicon microarchitecture characterization of AMD Strix Halo (Ryzen AI Max+ 395, Zen 5, Radeon 8060S gfx1151, 32 MiB MALL, 128 GiB LPDDR5X-8000) paired with a complete 13-block ROCm 10.2 (255 raw hardware counters) and Linux 7.3.9 Data Fabric (amd_df) PMU reference, standalone HIP/C++/Python probes, and raw JSON datasets.",
+  "creators": [
+    {
+      "name": "scientist42-lab"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "AMD Strix Halo",
+    "gfx1151",
+    "RDNA 3.5",
+    "Radeon 8060S",
+    "Zen 5",
+    "ROCm 10.2",
+    "rocprofv3",
+    "MALL",
+    "amd_df",
+    "GPU microarchitecture",
+    "performance counters",
+    "WMMA"
+  ]
+}

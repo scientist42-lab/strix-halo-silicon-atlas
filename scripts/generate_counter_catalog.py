@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Generate complete 255-counter ROCm 10.2 gfx1151 reference (Markdown + JSON) deterministically."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+AUDIT_PATH = ROOT / "results" / "pmu_rocm102_audit.json"
+ROCM_YAML = Path("/opt/rocm/share/rocprofiler-sdk/config.yaml")
+OUT_JSON = ROOT / "results" / "pmu_255_catalog.json"
+OUT_MD = ROOT / "docs" / "ALL_255_COUNTERS.md"
+
+BLOCK_ORDER = [
+    "SQ", "SQG", "SPI", "TCP", "GL1C", "GL1A", "GL2C", "GCEA", "CPC", "CPF", "GRBM", "TA", "TD",
+]
+
+BLOCK_STAGE = {
+    "SQ": "Shader Sequencer (Wave32, 40 CU)",
+    "SQG": "Workgroup Processor (20 WGP)",
+    "SPI": "Shader Processor Input",
+    "TCP": "Per-CU L0 Vector Cache (32 KiB x 40)",
+    "GL1C": "Per-SA L1 Cache (256 KiB x 4)",
+    "GL1A": "GL1 Return Arbiter",
+    "GL2C": "Global L2 Cache (2 MiB)",
+    "GCEA": "External Agent / System Arbiter",
+    "CPC": "Compute Command Processor",
+    "CPF": "Command Processor Fetcher",
+    "GRBM": "Graphics Register Bus Manager",
+    "TA": "Texture Addressing",
+    "TD": "Texture Data Return",
+}
+
+CALIBRATED_NOTES: dict[str, tuple[str, str]] = {
+    "GL2C_EA_RDREQ_128B": ("Calibrated on gfx1151", "Exact 128-byte GL2->EA read requests (ROCm #2352 fixed: 100.00% exact on 64/128/256 MiB)."),
+    "GL2C_EA_RDREQ_DRAM": ("Calibrated on gfx1151", "GL2->EA reads to DRAM address space (upstream of 32 MiB MALL; equals GL2C_MC_RDREQ on UMA)."),
+    "GL2C_EA_WRREQ_DRAM": ("Calibrated on gfx1151", "GL2->EA writes to DRAM address space (verified live on 64 MiB store microkernel)."),
+    "GL2C_EA_WRREQ_64B": ("Calibrated on gfx1151", "64-byte GL2->EA write requests (1,024,000 exact on 64 MiB store)."),
+    "GCEA_RDRAM_SIZE_REQ": ("Calibrated on gfx1151", "32-byte read data beats from GCEA to Data Fabric (4.003x GL2C_EA_RDREQ_128B)."),
+    "GCEA_RRET_VLD": ("Calibrated on gfx1151", "64-byte valid read-return beats from Data Fabric (2.0004x GL2C_EA_RDREQ_128B)."),
+    "GCEA_WDRAM_SIZE_REQ": ("Calibrated on gfx1151", "32-byte write data beats from GCEA to Data Fabric (2.0006x GL2C_EA_WRREQ_64B)."),
+    "GCEA_WRET_VLD": ("Calibrated on gfx1151", "64-byte valid write-return beats from Data Fabric (1.0005x GL2C_EA_WRREQ_64B)."),
+    "GCEA_SARB_STALLED": ("Calibrated on gfx1151", "System Arbiter backpressure cycles from DF/MALL/UMC (SARB_STALLED/BUSY = 4.6x MALL, 10.3x DRAM, 26.8x dirty writeback)."),
+    "GCEA_SARB_BUSY": ("Calibrated on gfx1151", "System Arbiter active cycles handling GL2->DF requests."),
+    "GCEA_SARB_STARVING": ("Calibrated on gfx1151", "System Arbiter cycles waiting for incoming GL2 requests."),
+    "GCEA_PRB_REQ": ("Calibrated on gfx1151", "Coherency probe requests; reads 0 on gfx1151 even during coherent CPU-GPU atomic ping-pong."),
+    "GCEA_ALWAYS_COUNT": ("Calibrated on gfx1151", "Free-running GCEA clock tick counter."),
+    "SQ_WAVE_CYCLES": ("Unit corrected (gfx1151)", "Active wave cycles in 1-cycle units (not legacy gfx9 quad-cycles). Used by MeanOccupancyPerCU."),
+    "SQ_WAIT_ANY": ("Unit corrected (gfx1151)", "Wavefront stall cycles for any reason in 1-cycle units (99.7% of SQ_WAVE_CYCLES on DRAM stream)."),
+    "SQ_WAIT_INST_LDS": ("Unit corrected (gfx1151)", "Wavefront cycles waiting on LDS instructions in 1-cycle units (48.3% to 65.8% on pure LDS kernels)."),
+    "SQ_INSTS_DUAL_VALU_WAVE32": ("Calibrated on gfx1151", "Dual-issue VOPD Wave32 VALU instructions (reaches 100.0% on dual FP32 FMA microkernel)."),
+    "SQC_LDS_BANK_CONFLICT": ("Calibrated on gfx1151", "LDS bank-conflict stall cycles (0.0% with +4B/+8B/+16B stride padding; 2.00B cycles in 95B LLM prefill)."),
+    "GL1C_GL2_REQ_READ_LATENCY": ("Calibrated on gfx1151", "Cumulative read latency cycles from GL1C to GL2C; divide by GL1C_REQ_MISS and eff_SCLK for ns latency."),
+    "GL1C_GL2_REQ_WRITE_LATENCY": ("Calibrated on gfx1151", "Cumulative write latency cycles from GL1C to GL2C."),
+    "GL1C_STALL_GL2_GL1": ("Calibrated on gfx1151", "Backpressure stall cycles from GL2C into GL1C."),
+    "GL1C_ARB_RET_LEVEL": ("Calibrated on gfx1151", "GL1C return-arbiter occupancy accumulator."),
+}
+
+SPECIAL_LIVE_OVERRIDES = {
+    "GL2C_EA_WRREQ_64B",
+    "GL2C_EA_WRREQ_DRAM",
+    "GL2C_MC_WRREQ",
+    "GL2C_ATOMIC",
+    "SQ_INSTS_VALU_DP",
+    "SQ_INSTS_VALU_TRANS",
+    "GCEA_WDRAM_SIZE_REQ",
+    "GCEA_WRET_VLD",
+    "GCEA_WDRAM_NUM_BANKS_VLD",
+    "GCEA_WDRAM_REQ_PER_CLIGRP",
+    "GCEA_WDRAM_CHAINED_REQ_PER_CLIGRP",
+}
+
+
+def clean_text(text: str) -> str:
+    s = " ".join(text.replace("\n", " ").replace("\r", " ").split())
+    s = s.replace("\u2014", " - ").replace("\u2013", "-")
+    s = s.replace("|", "\\|")
+    return s
+
+
+def load_yaml_meta() -> tuple[dict[str, dict], dict[str, str]]:
+    """Return gfx1151 raw counter defs and sibling-arch fallback descriptions."""
+    cfg = yaml.safe_load(ROCM_YAML.read_text(encoding="utf-8"))
+    sdk = cfg.get("rocprofiler-sdk", cfg)
+    g1151: dict[str, dict] = {}
+    fallback_desc: dict[str, str] = {}
+
+    for c in sdk.get("counters", []):
+        name = c.get("name", "")
+        top_desc = (c.get("description") or "").strip()
+        if top_desc:
+            fallback_desc[name] = top_desc
+        for d in c.get("definitions", []):
+            ddesc = (d.get("description") or "").strip()
+            if ddesc and name not in fallback_desc:
+                fallback_desc[name] = ddesc
+            if "gfx1151" in d.get("architectures", []):
+                if d.get("block") is not None:
+                    g1151[name] = {
+                        "block": d.get("block"),
+                        "event": d.get("event"),
+                        "yaml_desc": ddesc or top_desc,
+                    }
+    return g1151, fallback_desc
+
+
+def main() -> None:
+    audit = json.loads(AUDIT_PATH.read_text(encoding="utf-8"))
+    bl = audit["block_liveness"]
+    g1151, fallback_desc = load_yaml_meta()
+
+    records: list[dict] = []
+    block_summaries: list[dict] = []
+
+    for blk in BLOCK_ORDER:
+        info = bl[blk]
+        live_map: dict[str, tuple[float, float]] = {}
+        for item in info["live"]:
+            live_map[item[0]] = (float(item[1]), float(item[2]))
+        zero_names = list(info["zero"])
+
+        all_names = sorted(set(live_map.keys()) | set(zero_names))
+        n_live_total = 0
+        for name in all_names:
+            meta = g1151.get(name, {})
+            ev = meta.get("event")
+            yaml_desc = meta.get("yaml_desc", "")
+            in_base_live = name in live_map
+            in_special_live = name in SPECIAL_LIVE_OVERRIDES
+
+            if in_base_live:
+                status = "LIVE"
+                s_val, c_val = live_map[name]
+                n_live_total += 1
+            elif in_special_live:
+                status = "LIVE (targeted)"
+                s_val, c_val = 0.0, 0.0
+                n_live_total += 1
+            else:
+                status = "ZERO"
+                s_val, c_val = 0.0, 0.0
+
+            if name in CALIBRATED_NOTES:
+                prov, desc = CALIBRATED_NOTES[name]
+            elif blk == "SPI" and ("CSN" in name):
+                prov = "Root-caused on gfx1151"
+                desc = "Reads 0 on ROCm 10.2 because aqlprofile does not program SPI_DEBUG_CNTL.DEBUG_PIPE_SEL."
+            elif yaml_desc:
+                prov = "ROCm 10.2 YAML"
+                desc = clean_text(yaml_desc)
+            elif name in fallback_desc:
+                prov = "Sibling arch YAML"
+                desc = clean_text(fallback_desc[name])
+            else:
+                prov = "Undocumented (blank YAML)"
+                desc = "Empty description in ROCm 10.2 config.yaml."
+
+            records.append({
+                "name": name,
+                "block": blk,
+                "event": ev,
+                "slot_limit": info["slot_limit"],
+                "status": status,
+                "stream_val": s_val,
+                "compute_val": c_val,
+                "provenance": prov,
+                "description": desc,
+                "yaml_blank": not bool(yaml_desc),
+            })
+
+        block_summaries.append({
+            "block": blk,
+            "stage": BLOCK_STAGE[blk],
+            "total": len(all_names),
+            "slot_limit": info["slot_limit"],
+            "base_live": info["live_count"],
+            "verified_live": n_live_total,
+            "zero": len(all_names) - n_live_total,
+            "yaml_blank": sum(1 for r in records if r["block"] == blk and r["yaml_blank"]),
+        })
+
+    catalog = {
+        "target": "gfx1151",
+        "rocm_version": "10.2",
+        "total_raw_counters": len(records),
+        "base_sweep_live": sum(b["base_live"] for b in block_summaries),
+        "verified_live_with_targeted": sum(b["verified_live"] for b in block_summaries),
+        "yaml_blank_count": sum(b["yaml_blank"] for b in block_summaries),
+        "blocks": block_summaries,
+        "counters": records,
+    }
+    OUT_JSON.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
+
+    # Render clean Markdown catalog
+    md: list[str] = [
+        "# Complete `gfx1151` Hardware Counter Catalog (`ROCm 10.2`, All 255 Raw Counters)",
+        "",
+        "Exhaustive searchable reference of all **255 raw GPU hardware counters** across all **13 blocks** exposed by `rocprofv3 --list-avail` on AMD Radeon 8060S (`gfx1151`, ROCm `10.2`), cross-referenced with live hardware liveness sweeps (`0` errors across all 255 counters), per-block hardware slot limits, and calibrated meanings for undocumented entries.",
+        "",
+        f"- **Base two-kernel sweep (`stream_64M` + `compute_lds`):** `{catalog['base_sweep_live']} / {catalog['total_raw_counters']}` live (`0` errors).",
+        "- **Including targeted write/atomic/DP/transcendental excitation (`probe_uma_and_gaps.py`):** `"
+        f"{catalog['verified_live_with_targeted']} / {catalog['total_raw_counters']}` verified live.",
+        f"- **Blank `description: ''` in ROCm 10.2 `config.yaml`:** `{catalog['yaml_blank_count']} / {catalog['total_raw_counters']}` counters.",
+        "",
+        "## Block Overview",
+        "",
+        "| Block | Pipeline Stage | Raw Counters | Max / Pass | Base Live | Verified Live | Blank YAML Desc |",
+        "|---|---|---:|---:|---:|---:|---:|",
+    ]
+    for b in block_summaries:
+        anchor = b["block"].lower()
+        md.append(
+            f"| [`{b['block']}`](#{anchor}) | {b['stage']} | `{b['total']}` | `{b['slot_limit']}` "
+            f"| `{b['base_live']}` | `{b['verified_live']}` | `{b['yaml_blank']}` |"
+        )
+    md.append("")
+
+    for b in block_summaries:
+        blk = b["block"]
+        blk_rows = [r for r in records if r["block"] == blk]
+        md.extend([
+            f"## {blk}",
+            "",
+            f"Stage: **{b['stage']}** | Hardware slots per pass: **`{b['slot_limit']}`** | "
+            f"Verified live: **`{b['verified_live']} / {b['total']}`**.",
+            "",
+            "| Counter | HW Event | Status | Provenance | Description / Calibrated Meaning |",
+            "|---|---:|---|---|---|",
+        ])
+        for r in blk_rows:
+            ev_s = f"`{r['event']}`" if r["event"] is not None else "n/a"
+            md.append(
+                f"| `{r['name']}` | {ev_s} | {r['status']} | {r['provenance']} | {r['description']} |"
+            )
+        md.append("")
+
+    md.append("*Generated deterministically by `scripts/generate_counter_catalog.py` from `results/pmu_rocm102_audit.json` and ROCm `10.2` `config.yaml`.*")
+    OUT_MD.write_text("\n".join(md) + "\n", encoding="utf-8")
+    print(
+        f"Wrote {OUT_MD.relative_to(ROOT)} and {OUT_JSON.relative_to(ROOT)}: "
+        f"{catalog['total_raw_counters']} counters ({catalog['base_sweep_live']} base live, "
+        f"{catalog['verified_live_with_targeted']} verified live, {catalog['yaml_blank_count']} blank YAML)."
+    )
+
+
+if __name__ == "__main__":
+    main()

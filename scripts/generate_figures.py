@@ -381,7 +381,7 @@ def build_fig4() -> None:
     lines = svg_open(
         w, h,
         "Figure 4. Strix Halo Full-Stack Telemetry Architecture (ROCm 10.2 GPU PMU + Data Fabric + Zen 5 Host)",
-        "Verified hardware PMC slot limits per pass [slots] and live/total raw counter counts (173/255 live, 0 errors across all 13 GPU blocks).",
+        "Verified hardware PMC slot limits per pass [slots] and verified live/total raw counter counts (185/255 live, 0 errors across all 13 GPU blocks).",
     )
 
     def box(x: int, y: int, bw: int, bh: int, title: str, rows: list[str], accent: str) -> None:
@@ -458,7 +458,7 @@ def build_fig4() -> None:
     box(358, 264, 310, 174, "6. ROCm 10.2 Profiling Support Matrix", [
         "--kernel-trace   : LIVE (0 overhead gaps)",
         "--hip-graph-trace: LIVE (graph launch cnt)",
-        "--pmc (app rep.) : LIVE (173/255, 0 errs)",
+        "--pmc (app rep.) : LIVE (185/255, 0 errs)",
         "  *use GGML_CUDA_DISABLE_GRAPHS=1",
         "--att (SQTT)     : LIVE (ISA + stall cyc)",
         "--pc-sampling    : UNSUPPORTED (#3428)",
@@ -480,12 +480,164 @@ def build_fig4() -> None:
     (ASSETS / "fig4_rocm102_pmu_map.svg").write_text(svg_close(lines))
 
 
+def build_fig5() -> None:
+    """Fine-Grain UMA / Zen 5 AVX-512 Crossover and NemoChonk-95B Real-Workload Forensics."""
+    p3 = json.loads((RES / "uma_coherence_and_special_pmus.json").read_text())
+    nemo = json.loads((RES / "nemochonk_95b_forensics.json").read_text())
+    cross = p3["e5b_cpu_gpu_crossover"]
+
+    w, h = 1020, 468
+    lines = svg_open(
+        w, h,
+        "Figure 5. Fine-Grain UMA / Zen 5 AVX-512 Crossover and 95B MoE LLM Hardware Forensics",
+        "Left: Single Zen 5 AVX-512 core vs. Radeon 8060S sync/async kernel latency + 423 ns coherent handoff. Right: NemoChonk-95B (54 GB GGUF) dispatch gaps & stalls.",
+    )
+
+    # --- Panel A (Left): Log-Log Crossover Chart (1 KiB .. 4 MiB vs. 0.002 .. 45 us) ---
+    px, py, pw, ph = 68, 94, 434, 286
+    lines.append(f'  <text x="24" y="{py - 13}" font-family="{FONT_SANS}" font-size="12" font-weight="600" fill="{SLATE}">A. Zen 5 AVX-512 (1T) vs. Radeon 8060S Launch Latency</text>')
+
+    log_y_min, log_y_max = math.log10(0.002), math.log10(55.0)
+    def y_us(us: float) -> float:
+        lv = math.log10(max(us, 0.002))
+        return py + ph - ((lv - log_y_min) / (log_y_max - log_y_min)) * ph
+
+    sizes = [r["bytes"] for r in cross]
+    log_x_min, log_x_max = math.log2(min(sizes)), math.log2(max(sizes))
+    def x_sz(b: int) -> float:
+        return px + ((math.log2(b) - log_x_min) / (log_x_max - log_x_min)) * pw
+
+    for tick, lbl in [(0.01, "0.01"), (0.1, "0.1"), (1.0, "1"), (10.0, "10")]:
+        ty = y_us(tick)
+        lines.append(f'  <line x1="{px}" y1="{ty:.1f}" x2="{px + pw}" y2="{ty:.1f}" stroke="{GRID}" stroke-width="1"/>')
+        lines.append(f'  <text x="{px - 8}" y="{ty + 4:.1f}" text-anchor="end" font-family="{FONT_MONO}" font-size="10" fill="{MUTED}">{lbl}</text>')
+    lines.append(f'  <text x="18" y="{py + ph / 2:.1f}" transform="rotate(-90 18 {py + ph / 2:.1f})" text-anchor="middle" font-family="{FONT_SANS}" font-size="11" fill="{SLATE}">Execution Latency (us, log scale)</text>')
+
+    sz_labels = {1024: "1K", 4096: "4K", 16384: "16K", 65536: "64K", 262144: "256K", 1048576: "1M", 4194304: "4M"}
+    for b in sizes:
+        tx = x_sz(b)
+        lines.append(f'  <line x1="{tx:.1f}" y1="{py}" x2="{tx:.1f}" y2="{py + ph}" stroke="{GRID}" stroke-width="1"/>')
+        lines.append(f'  <text x="{tx:.1f}" y="{py + ph + 16}" text-anchor="middle" font-family="{FONT_MONO}" font-size="9.5" fill="{SLATE}">{sz_labels[b]}</text>')
+    lines.append(f'  <text x="{px + pw / 2:.1f}" y="{py + ph + 33}" text-anchor="middle" font-family="{FONT_SANS}" font-size="10.5" fill="{SLATE}">Tensor Size (RMSNorm + Dot Reduction, log2 scale)</text>')
+
+    # Coherent UMA 423.2 ns one-way reference line (label placed in open lower-right whitespace)
+    y_coh = y_us(0.4232)
+    lines.append(f'  <line x1="{px}" y1="{y_coh:.1f}" x2="{px + pw}" y2="{y_coh:.1f}" stroke="{OCHRE}" stroke-width="1.3" stroke-dasharray="4,3"/>')
+    lines.append(f'  <text x="{px + pw - 6}" y="{y_coh + 15:.1f}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.5" font-weight="600" fill="{OCHRE}">UMA atomic: 0.423 us (19x vs sync)</text>')
+
+    # Plot 3 series
+    a_series = [
+        ("gpu_sync_us", "GPU Sync", CRIMSON),
+        ("gpu_async_us", "GPU Async", STEEL),
+        ("cpu_avx512_1t_us", "Zen 5 AVX-512 (1T)", TEAL),
+    ]
+    for key, lbl, col in a_series:
+        coords = " ".join(f"{x_sz(r['bytes']):.1f},{y_us(r[key]):.1f}" for r in cross)
+        lines.append(f'  <polyline fill="none" stroke="{col}" stroke-width="2.3" points="{coords}"/>')
+        for r in cross:
+            lines.append(f'  <circle cx="{x_sz(r["bytes"]):.1f}" cy="{y_us(r[key]):.1f}" r="3.4" fill="{col}"/>')
+
+    # Annotate crossover thresholds cleanly in open whitespace
+    x_256k = x_sz(262144)
+    x_1m = x_sz(1048576)
+    lines.append(f'  <line x1="{x_256k:.1f}" y1="{py}" x2="{x_256k:.1f}" y2="{py + ph}" stroke="{TEAL}" stroke-width="1" stroke-dasharray="2,3"/>')
+    lines.append(f'  <line x1="{x_1m:.1f}" y1="{py + 22}" x2="{x_1m:.1f}" y2="{py + ph}" stroke="{CRIMSON}" stroke-width="1" stroke-dasharray="2,3"/>')
+    lines.append(f'  <text x="{x_256k - 6:.1f}" y="{py + 14}" text-anchor="end" font-family="{FONT_SANS}" font-size="9.5" font-weight="600" fill="{TEAL}">CPU wins &lt;=256K (async)</text>')
+    lines.append(f'  <text x="{x_1m - 6:.1f}" y="{y_us(10.1) - 10:.1f}" text-anchor="end" font-family="{FONT_SANS}" font-size="9.5" font-weight="600" fill="{CRIMSON}">&lt;=1M (sync)</text>')
+
+    # Legend for Panel A (generous spacing, zero overlap)
+    ly_a = py + ph + 48
+    leg_positions = [(px, "GPU Sync (hipDeviceSynchronize)", CRIMSON), (px + 206, "GPU Async", STEEL), (px + 296, "Zen 5 AVX-512 (1T)", TEAL)]
+    for lx_i, lbl, col in leg_positions:
+        lines.append(f'  <line x1="{lx_i}" y1="{ly_a + 4}" x2="{lx_i + 14}" y2="{ly_a + 4}" stroke="{col}" stroke-width="2.4"/>')
+        lines.append(f'  <text x="{lx_i + 19}" y="{ly_a + 8}" font-family="{FONT_SANS}" font-size="9.8" fill="{SLATE}">{esc(lbl)}</text>')
+
+    # --- Panel B1 (Top Right): NemoChonk-95B Inter-Kernel Dispatch Gap Overhead (% of active GPU time) ---
+    bx, by, bw_max, bh1 = 638, 94, 344, 114
+    lines.append(f'  <text x="536" y="{by - 13}" font-family="{FONT_SANS}" font-size="12" font-weight="600" fill="{SLATE}">B. NemoChonk-95B (54 GB) Dispatch Gap Overhead (% Active GPU)</text>')
+
+    regimes = [
+        ("Decode tg16", nemo["decode_tg16"]["trace_summary"]),
+        ("Prefill pp512", nemo["prefill_pp512"]["trace_summary"]),
+        ("MTP dmax=2", nemo["mtp_dmax2"]["trace_summary"]),
+    ]
+    xmax_pct = 27.0
+    for tick in [0, 5, 10, 15, 20, 25]:
+        tx = bx + (tick / xmax_pct) * bw_max
+        lines.append(f'  <line x1="{tx:.1f}" y1="{by}" x2="{tx:.1f}" y2="{by + bh1}" stroke="{GRID}" stroke-width="1"/>')
+        lines.append(f'  <text x="{tx:.1f}" y="{by + bh1 + 13}" text-anchor="middle" font-family="{FONT_MONO}" font-size="9.5" fill="{MUTED}">{tick}%</text>')
+
+    rh1 = bh1 / len(regimes)
+    for i, (lbl, ts) in enumerate(regimes):
+        active = ts["total_kernel_ms"]
+        lt10_pct = (ts["dispatch_gap_lt10us_ms"] / active) * 100.0
+        g10_50_pct = (ts["gap_ms"]["10_to_50us"] / active) * 100.0
+        tot_pct = lt10_pct + g10_50_pct
+        gr_pct = (ts["hip_graph_trace"]["dispatch_counts_sum"] / ts["total_dispatches"]) * 100.0
+
+        ry = by + i * rh1 + 7
+        bar_h = rh1 - 14
+        w1 = (lt10_pct / xmax_pct) * bw_max
+        w2 = (g10_50_pct / xmax_pct) * bw_max
+        lines.append(f'  <text x="{bx - 8}" y="{ry + bar_h / 2 + 3.5:.1f}" text-anchor="end" font-family="{FONT_SANS}" font-size="10.5" fill="{SLATE}">{esc(lbl)}</text>')
+        if w1 > 0.5:
+            lines.append(f'  <rect x="{bx}" y="{ry:.1f}" width="{w1:.1f}" height="{bar_h:.1f}" fill="{NAVY}"/>')
+        if w2 > 0.5:
+            lines.append(f'  <rect x="{bx + w1:.1f}" y="{ry:.1f}" width="{w2:.1f}" height="{bar_h:.1f}" fill="{CRIMSON}"/>')
+        lines.append(f'  <text x="{bx + w1 + w2 + 6:.1f}" y="{ry + bar_h / 2 + 3.5:.1f}" font-family="{FONT_MONO}" font-size="9.3" font-weight="600" fill="{SLATE}">{tot_pct:.1f}% ({gr_pct:.0f}% graph)</text>')
+
+    # Legend for Panel B1
+    ly_b1 = by + bh1 + 25
+    lines.append(f'  <rect x="{bx}" y="{ly_b1}" width="10" height="10" fill="{NAVY}"/><text x="{bx + 15}" y="{ly_b1 + 9}" font-family="{FONT_SANS}" font-size="9.8" fill="{SLATE}">&lt;10 us AQL/graph gaps</text>')
+    lines.append(f'  <rect x="{bx + 158}" y="{ly_b1}" width="10" height="10" fill="{CRIMSON}"/><text x="{bx + 173}" y="{ly_b1 + 9}" font-family="{FONT_SANS}" font-size="9.8" fill="{SLATE}">10-50 us eager launch gaps</text>')
+
+    # --- Panel B2 (Bottom Right): Live ATT ISA Stalls, UTCL2 Pressure & Prefill LDS Bank Conflicts ---
+    b2x, b2y, b2w, b2h = 536, 286, 456, 156
+    lines.append(f'  <text x="{b2x}" y="{b2y - 12}" font-family="{FONT_SANS}" font-size="11.8" font-weight="600" fill="{SLATE}">C. Verified Hardware Bottlenecks (ATT ISA Stalls, UTCL2, LDS)</text>')
+
+    # Extract exact metrics from JSON
+    att_k = nemo["att_live_isa_stalls"]["kernels"]
+    q8_att = att_k[0]
+    q8g_att = att_k[1]
+    mx_att = att_k[4]
+    q8_vmcnt_pct = (q8_att["top_10_stalls"][0]["stall"] / q8_att["total_stall"]) * 100.0
+    q8g_vmcnt_pct = (q8g_att["top_10_stalls"][0]["stall"] / q8g_att["total_stall"]) * 100.0
+    mx_vmcnt_pct = (mx_att["top_10_stalls"][0]["stall"] / mx_att["total_stall"]) * 100.0
+    pp_tot_lds = nemo["prefill_pp512"]["workload_totals"]["lds_bank_conflicts_total"]
+    pp_mx_lds = nemo["prefill_pp512"]["top_kernels"][0]["lds_bank_conflicts"]
+    pp_q8_lds = nemo["prefill_pp512"]["top_kernels"][1]["lds_bank_conflicts"]
+    pp_utcl2_quant = nemo["prefill_pp512"]["top_kernels"][2]["utcl2_busy_pct"]
+
+    bars_b2 = [
+        ("ATT mmvq<Q8_0> vmcnt(2)", q8_vmcnt_pct, f"{q8_vmcnt_pct:.1f}% of stalls", NAVY),
+        ("ATT mmvq<Q8_0> grp vmcnt(2)", q8g_vmcnt_pct, f"{q8g_vmcnt_pct:.1f}% of stalls", NAVY),
+        ("ATT mmvq<MXFP4> vmcnt(3)", mx_vmcnt_pct, f"{mx_vmcnt_pct:.1f}% of stalls", STEEL),
+        ("pp512 quantize UTCL2 busy", pp_utcl2_quant, f"{pp_utcl2_quant:.1f}% busy", OCHRE),
+        ("pp512 LDS conflicts (MXFP4)", (pp_mx_lds / pp_tot_lds) * 100.0, f"1.55B / 2.00B ({pp_mx_lds/pp_tot_lds*100:.0f}%)", CRIMSON),
+        ("pp512 LDS conflicts (Q8_0)", (pp_q8_lds / pp_tot_lds) * 100.0, f"0.44B / 2.00B ({pp_q8_lds/pp_tot_lds*100:.0f}%)", TEAL),
+    ]
+    lbl_x = b2x + 168
+    bar_max_w = 170.0
+    row_h2 = b2h / len(bars_b2)
+    for i, (lbl, pct, val_txt, col) in enumerate(bars_b2):
+        ry = b2y + i * row_h2 + 3
+        bh = row_h2 - 7
+        bw_i = (pct / 100.0) * bar_max_w
+        lines.append(f'  <text x="{lbl_x - 8}" y="{ry + bh / 2 + 3.5:.1f}" text-anchor="end" font-family="{FONT_SANS}" font-size="10" fill="{SLATE}">{esc(lbl)}</text>')
+        lines.append(f'  <rect x="{lbl_x}" y="{ry:.1f}" width="{bar_max_w:.1f}" height="{bh:.1f}" rx="2" fill="{BG_BOX}" stroke="{GRID}" stroke-width="0.8"/>')
+        lines.append(f'  <rect x="{lbl_x}" y="{ry:.1f}" width="{bw_i:.1f}" height="{bh:.1f}" rx="2" fill="{col}"/>')
+        lines.append(f'  <text x="{lbl_x + bar_max_w + 7:.1f}" y="{ry + bh / 2 + 3.5:.1f}" font-family="{FONT_MONO}" font-size="9.2" font-weight="600" fill="{col}">{esc(val_txt)}</text>')
+
+    (ASSETS / "fig5_uma_and_llm_forensics.svg").write_text(svg_close(lines))
+
+
 def main() -> None:
     build_fig1()
     build_fig2()
     build_fig3()
     build_fig4()
-    print("Generated 4 journal SVGs in", ASSETS)
+    build_fig5()
+    print("Generated 5 journal SVGs in", ASSETS)
 
 
 if __name__ == "__main__":

@@ -35,12 +35,18 @@ python3 probes/probe_uma_and_gaps.py
 python3 probes/probe_df_mall_counters.py
 ```
 
-## Regenerating Figures and Running Integrity Checks
+## Regenerating Figures, Counter Catalog, and Running Integrity Checks
 
 ```bash
-# Regenerate all 4 journal SVGs directly from results/*.json
+# Regenerate all 5 journal SVGs directly from results/*.json
 python3 scripts/generate_figures.py
 
-# Verify GFM tables, prose hygiene, SVG integrity, and JSON schemas
+# Regenerate the 255-counter catalog (docs/ALL_255_COUNTERS.md + results/pmu_255_catalog.json)
+python3 scripts/generate_counter_catalog.py
+
+# Regenerate the interactive GitHub Pages Web Atlas (docs/index.html)
+python3 scripts/build_web_atlas.py
+
+# Verify GFM tables, prose hygiene, SVG integrity, HTML, and JSON consistency
 python3 scripts/verify_repo.py
 ```

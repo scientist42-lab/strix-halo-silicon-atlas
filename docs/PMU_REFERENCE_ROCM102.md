@@ -6,7 +6,7 @@ Complete hardware performance counter inventory, exact per-pass slot limits, liv
 
 ## 1. GPU PMU Inventory: All 13 Hardware Blocks (`ROCm 10.2`)
 
-`rocprofv3 --list-avail` on `ROCm 10.2` exposes `469` total entries on `gfx1151`: `255` raw hardware counters across `13` blocks plus `214` derived metrics, sums, and constants (`155` explicit derived formulas in `/opt/rocm/share/rocprofiler-sdk/config.yaml`). Sweeping all `255` raw counters across `12` packed passes (up to `47` counters per pass) produced `0` errors and `173 / 255` verified live counters. Exceeding `Max/Pass` in any single block fails with `rocprofiler_create_counter_config` error `38`.
+`rocprofv3 --list-avail` on `ROCm 10.2` exposes `469` total entries on `gfx1151`: `255` raw hardware counters across `13` blocks plus `214` derived metrics, sums, and constants (`155` explicit derived formulas in `/opt/rocm/share/rocprofiler-sdk/config.yaml`). Sweeping all `255` raw counters across `12` packed passes (up to `47` counters per pass) produced `0` errors: `182 / 255` live on the base streaming+LDS workloads and `185 / 255` verified live including targeted write, atomic, FP64, and transcendental excitation (`probe_uma_and_gaps.py`). Exceeding `Max/Pass` in any single block fails with `rocprofiler_create_counter_config` error `38`. For the full counter-by-counter table with hardware event IDs, see [`ALL_255_COUNTERS.md`](ALL_255_COUNTERS.md).
 
 | Block | Pipeline Stage | Listed | Max / Pass (HW Slots) | Live / Total | Verified Live Highlights and Caveats |
 |---|---|---:|---:|---:|---|
@@ -24,7 +24,7 @@ Complete hardware performance counter inventory, exact per-pass slot limits, liv
 | `GL1A` | GL1 Return Arbiter | `2` | `2` | `2 / 2` | `GL1A_BUSY`, `GL1A_CYCLE`. |
 | `CPF` | Command Processor Fetcher | `1` | `1` | `1 / 1` | `CPF_CPF_STAT_BUSY`. |
 
-*Artifacts:* `results/pmu_rocm102_audit.json`, `results/uma_coherence_and_special_pmus.json`.
+*Artifacts:* `results/pmu_rocm102_audit.json`, `results/pmu_255_catalog.json`, `results/uma_coherence_and_special_pmus.json`.
 
 ---
 

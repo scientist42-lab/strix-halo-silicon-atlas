@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repository integrity, GFM table, prose hygiene, and artifact verifier for strix-halo-silicon-atlas."""
+"""Repository integrity, GFM table, prose hygiene, HTML atlas, and artifact verifier for strix-halo-silicon-atlas."""
 from __future__ import annotations
 
 import json
@@ -22,6 +22,8 @@ FORBIDDEN_PRIVATE = [
     "Phase P2",
     "Phase P3",
     "Phase P4",
+    "173/255",
+    "173 / 255",
 ]
 HOME_PATH_RE = re.compile(r"/home/[a-zA-Z0-9_-]+/")
 
@@ -40,7 +42,6 @@ def check_gfm_tables(md_path: Path) -> list[str]:
         if in_code:
             continue
         if s.startswith("|") and s.endswith("|"):
-            # Count unescaped pipes
             unesc = re.findall(r"(?<!\\)\|", s)
             ncols = len(unesc) - 1
             if expected_cols is None:
@@ -63,17 +64,15 @@ def check_prose_hygiene(md_path: Path) -> list[str]:
             continue
         if in_code:
             continue
-        # No prose em-dashes
         if "\u2014" in raw:
             errs.append(f"{md_path.relative_to(ROOT)}:{idx}: contains em-dash")
-        # No AI cliches (word-boundary case-insensitive)
         low = raw.lower()
         for word in AI_CLICHES:
             if re.search(rf"\b{word}\b", low):
                 errs.append(f"{md_path.relative_to(ROOT)}:{idx}: contains forbidden cliche '{word}'")
         for priv in FORBIDDEN_PRIVATE:
             if priv in raw:
-                errs.append(f"{md_path.relative_to(ROOT)}:{idx}: contains internal/private string '{priv}'")
+                errs.append(f"{md_path.relative_to(ROOT)}:{idx}: contains internal/stale string '{priv}'")
         if HOME_PATH_RE.search(raw):
             errs.append(f"{md_path.relative_to(ROOT)}:{idx}: contains local /home/<user>/ path")
     return errs
@@ -95,17 +94,63 @@ def check_json_artifacts() -> list[str]:
             errs.append(f"{jp.relative_to(ROOT)}: invalid JSON: {e}")
         if HOME_PATH_RE.search(txt):
             errs.append(f"{jp.relative_to(ROOT)}: contains local /home/<user>/ path")
+
+    # Cross-check 255-counter catalog against raw audit JSON
+    audit_p = res_dir / "pmu_rocm102_audit.json"
+    cat_p = res_dir / "pmu_255_catalog.json"
+    if audit_p.exists() and cat_p.exists():
+        audit = json.loads(audit_p.read_text(encoding="utf-8"))
+        cat = json.loads(cat_p.read_text(encoding="utf-8"))
+        bl_total = sum(v["total"] for v in audit["block_liveness"].values())
+        bl_live = sum(v["live_count"] for v in audit["block_liveness"].values())
+        if cat.get("total_raw_counters") != bl_total or len(cat.get("counters", [])) != bl_total:
+            errs.append(f"pmu_255_catalog.json total mismatch ({cat.get('total_raw_counters')} vs {bl_total})")
+        if cat.get("base_sweep_live") != bl_live:
+            errs.append(f"pmu_255_catalog.json base_sweep_live mismatch ({cat.get('base_sweep_live')} vs {bl_live})")
+
+    zenodo = ROOT / ".zenodo.json"
+    if zenodo.exists():
+        try:
+            json.loads(zenodo.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as e:
+            errs.append(f".zenodo.json: invalid JSON: {e}")
     return errs
 
 
 def check_svgs() -> list[str]:
     errs: list[str] = []
-    for sp in sorted((ROOT / "assets").glob("*.svg")):
+    svgs = sorted((ROOT / "assets").glob("*.svg"))
+    if len(svgs) < 5:
+        errs.append(f"expected at least 5 SVGs in assets/, found {len(svgs)}")
+    for sp in svgs:
         txt = sp.read_text(encoding="utf-8")
         if "<svg" not in txt or "</svg>" not in txt:
             errs.append(f"{sp.relative_to(ROOT)}: malformed SVG")
         if HOME_PATH_RE.search(txt):
             errs.append(f"{sp.relative_to(ROOT)}: contains local /home/<user>/ path")
+        for stale in ("173/255", "173 / 255"):
+            if stale in txt:
+                errs.append(f"{sp.relative_to(ROOT)}: contains stale counter count '{stale}'")
+    return errs
+
+
+def check_web_atlas() -> list[str]:
+    errs: list[str] = []
+    idx_p = ROOT / "docs" / "index.html"
+    if not idx_p.exists():
+        return ["docs/index.html missing"]
+    txt = idx_p.read_text(encoding="utf-8")
+    if "<!DOCTYPE html>" not in txt or 'id="pmuTbody"' not in txt:
+        errs.append("docs/index.html missing required structure or PMU explorer table")
+    if txt.count("<svg ") < 5:
+        errs.append(f"docs/index.html expected 5 inline SVGs, found {txt.count('<svg ')}")
+    if HOME_PATH_RE.search(txt):
+        errs.append("docs/index.html contains local /home/<user>/ path")
+    for priv in FORBIDDEN_PRIVATE:
+        if priv in txt:
+            errs.append(f"docs/index.html contains internal/stale string '{priv}'")
+    if not (ROOT / "docs" / ".nojekyll").exists():
+        errs.append("docs/.nojekyll missing (required for GitHub Pages)")
     return errs
 
 
@@ -117,12 +162,15 @@ def main() -> int:
         errors.extend(check_prose_hygiene(md))
     errors.extend(check_json_artifacts())
     errors.extend(check_svgs())
+    errors.extend(check_web_atlas())
     if errors:
         print("VERIFY FAILED:")
         for e in errors:
             print("  -", e)
         return 1
-    print(f"VERIFY OK: {len(md_files)} markdown docs, {len(list((ROOT / 'results').glob('*.json')))} JSON artifacts, {len(list((ROOT / 'assets').glob('*.svg')))} SVGs passed all checks.")
+    n_json = len(list((ROOT / "results").glob("*.json")))
+    n_svg = len(list((ROOT / "assets").glob("*.svg")))
+    print(f"VERIFY OK: {len(md_files)} markdown docs, {n_json} JSON artifacts, {n_svg} SVGs, and docs/index.html passed all checks.")
     return 0
 
 
