@@ -7,8 +7,6 @@
 
 Direct live-silicon characterization of **AMD Strix Halo** (Ryzen AI Max+ 395, 16 Zen 5 cores, Radeon 8060S `gfx1151` 20 WGP / 40 CU, 2 MiB GL2, 32 MiB MALL, 128 GiB LPDDR5X-8000 unified memory) paired with an exhaustive **ROCm 10.2 (`rocprofv3`) + Linux 7.3.9 Data Fabric (`amd_df`)** performance counter reference.
 
-> **Interactive Web Atlas:** Browse the searchable 255-counter explorer, hardware cheat sheet, and copyable profiling recipes at **[scientist42-lab.github.io/strix-halo-silicon-atlas](https://scientist42-lab.github.io/strix-halo-silicon-atlas/)** (source in [`docs/index.html`](docs/index.html)).
-
 Every metric in this repository comes from standalone HIP, C++, and Python microbenchmarks in [`probes/`](probes/) backed by raw JSON datasets in [`results/`](results/).
 
 ---
@@ -114,7 +112,6 @@ Coherent CPU-GPU atomics complete a round trip in `846.3 ns` (`423.2 ns` one-way
 
 | Path | Contents |
 |---|---|
-| [`docs/index.html`](docs/index.html) | Self-contained interactive GitHub Pages Web Atlas (searchable 255-counter explorer + figures) |
 | [`docs/SILICON_ATLAS.md`](docs/SILICON_ATLAS.md) | Logical microarchitecture reference (MALL, TLB, LDS, WMMA, UMA, 95B MoE LLM case study) |
 | [`docs/PMU_REFERENCE_ROCM102.md`](docs/PMU_REFERENCE_ROCM102.md) | All 13 GPU blocks, slot limits, 77 decoded counters, `amd_df` MALL pair, ATT vs. PC sampling |
 | [`docs/ALL_255_COUNTERS.md`](docs/ALL_255_COUNTERS.md) | Complete searchable catalog of all 255 raw `gfx1151` ROCm 10.2 counters with HW event IDs |

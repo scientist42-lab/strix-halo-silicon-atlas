@@ -44,9 +44,6 @@ python3 scripts/generate_figures.py
 # Regenerate the 255-counter catalog (docs/ALL_255_COUNTERS.md + results/pmu_255_catalog.json)
 python3 scripts/generate_counter_catalog.py
 
-# Regenerate the interactive GitHub Pages Web Atlas (docs/index.html)
-python3 scripts/build_web_atlas.py
-
-# Verify GFM tables, prose hygiene, SVG integrity, HTML, and JSON consistency
+# Verify GFM tables, prose hygiene, SVG integrity, and JSON consistency
 python3 scripts/verify_repo.py
 ```

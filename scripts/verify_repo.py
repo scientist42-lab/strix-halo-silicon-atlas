@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repository integrity, GFM table, prose hygiene, HTML atlas, and artifact verifier for strix-halo-silicon-atlas."""
+"""Repository integrity, GFM table, prose hygiene, and artifact verifier for strix-halo-silicon-atlas."""
 from __future__ import annotations
 
 import json
@@ -134,26 +134,6 @@ def check_svgs() -> list[str]:
     return errs
 
 
-def check_web_atlas() -> list[str]:
-    errs: list[str] = []
-    idx_p = ROOT / "docs" / "index.html"
-    if not idx_p.exists():
-        return ["docs/index.html missing"]
-    txt = idx_p.read_text(encoding="utf-8")
-    if "<!DOCTYPE html>" not in txt or 'id="pmuTbody"' not in txt:
-        errs.append("docs/index.html missing required structure or PMU explorer table")
-    if txt.count("<svg ") < 5:
-        errs.append(f"docs/index.html expected 5 inline SVGs, found {txt.count('<svg ')}")
-    if HOME_PATH_RE.search(txt):
-        errs.append("docs/index.html contains local /home/<user>/ path")
-    for priv in FORBIDDEN_PRIVATE:
-        if priv in txt:
-            errs.append(f"docs/index.html contains internal/stale string '{priv}'")
-    if not (ROOT / "docs" / ".nojekyll").exists():
-        errs.append("docs/.nojekyll missing (required for GitHub Pages)")
-    return errs
-
-
 def main() -> int:
     errors: list[str] = []
     md_files = sorted(list(ROOT.glob("*.md")) + list((ROOT / "docs").glob("*.md")))
@@ -162,7 +142,6 @@ def main() -> int:
         errors.extend(check_prose_hygiene(md))
     errors.extend(check_json_artifacts())
     errors.extend(check_svgs())
-    errors.extend(check_web_atlas())
     if errors:
         print("VERIFY FAILED:")
         for e in errors:
@@ -170,7 +149,7 @@ def main() -> int:
         return 1
     n_json = len(list((ROOT / "results").glob("*.json")))
     n_svg = len(list((ROOT / "assets").glob("*.svg")))
-    print(f"VERIFY OK: {len(md_files)} markdown docs, {n_json} JSON artifacts, {n_svg} SVGs, and docs/index.html passed all checks.")
+    print(f"VERIFY OK: {len(md_files)} markdown docs, {n_json} JSON artifacts, and {n_svg} SVGs passed all checks.")
     return 0
 
 
