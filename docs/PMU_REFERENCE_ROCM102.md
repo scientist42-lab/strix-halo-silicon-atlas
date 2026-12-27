@@ -31,7 +31,7 @@ Complete hardware performance counter inventory, exact per-pass slot limits, liv
 | `SPI_*_CSN` (`aqlprofile` gap) | `14` | `SPI_CSN_*`, `SPI_RA_*_FULL_CSN`: `aqlprofile` does not program `SPI_DEBUG_CNTL.DEBUG_PIPE_SEL`. |
 | Graphics / RT / Sampler / Removed GDS | `11` | `GRBM_GDS_BUSY`, `SQ_INSTS_GDS`, `SQ_INSTS_EXP*`, `SQ_INSTS_TEX_LOAD`, `SQ_INSTS_*_LDS_PARAM_LOAD`, `GL2C_COMPRESSED_READ_96_REQ`, `TD_RAY_TRACING_BVH4_BUSY`, `TD_SAMPLER_*`. |
 | Wave64 / CWSR Preemption | `6` | `SQ_WAVE64_INSTS`, `SQ_WAVES_EQ_64`, `SQ*_WAVES_{SAVED,RESTORED}` (`gfx1151` runs native Wave32; `cwsr_enable=0`). |
-| Unexcited / HW-Unused Compute | `39` | `GCEA_PRB_REQ` (always `0`), `SQ_INST_LEVEL_LDS` (breaks `LdsLatency`), `SPI_RA_REQ_NO_ALLOC`, `GL2C_EA_RDREQ_{32,96}B`, `SQ_LDS_ATOMIC_RETURN`, `SQ_WAVES_LT_{16,32}`. |
+| Unexcited / HW-Unused Compute | `39` | `GCEA_PRB_REQ` (always `0`), `SQ_INST_LEVEL_LDS` (reads `0` raw, but works inside derived `LdsLatency` via `accumulate(..., HIGH_RES)`), `SPI_RA_REQ_NO_ALLOC`, `GL2C_EA_RDREQ_{32,96}B`, `SQ_LDS_ATOMIC_RETURN`, `SQ_WAVES_LT_{16,32}`. |
 
 *Artifacts:* `results/pmu_rocm102_audit.json`, `results/pmu_255_catalog.json`, `results/uma_coherence_and_special_pmus.json`.
 
@@ -66,18 +66,18 @@ Legacy `gfx9` prose inside `config.yaml` still describes `SQ_WAVE_CYCLES`, `SQ_W
 - AMD's own `gfx1151` formula `MeanOccupancyPerCU = SQ_WAVE_CYCLES / GRBM_GUI_ACTIVE / CU_NUM` uses no `4x` factor.
 - Multiplying `SQ_WAIT_INST_LDS / SQ_WAVE_CYCLES` by `4` yields `193%` to `263%` on pure LDS kernels, whereas the unscaled `1x` ratio lies cleanly in `48.3%` to `65.8%`.
 
-### 2.4 Audit of `ROCm 10.2` Derived Metrics (`24` Composite Formulas)
+### 2.4 Live Audit of `ROCm 10.2` Derived Metrics (`24` Composite Formulas)
 
-Auditing all `155` `gfx1151` derived expressions (`131` simple `_sum`/`_max`/`_min`/`_avr` reductions + `24` composite metrics) reveals three broken or dead built-in metrics alongside verified-safe ones (full 24-row table in [`ALL_255_COUNTERS.md`](ALL_255_COUNTERS.md)):
+Live-testing individual composite derived expressions from `/opt/rocm/share/rocprofiler-sdk/config.yaml` on `gfx1151` (combining >4 `GL2C` or `accumulate` metrics in one pass aborts with `rc=-6` due to hardware slot limits) reveals one subtle grid-dependent bug and clarifies two surprising behaviors (full 24-row table in [`ALL_255_COUNTERS.md`](ALL_255_COUNTERS.md)):
 
-| Derived Metric | Status on `gfx1151` | Exact Behavior & Verified Replacement |
+| Derived Metric | Live Status on `gfx1151` | Verified Live Reading & Exact Mechanism |
 |---|---|---|
-| `ALUStalledByLDS` | **BROKEN (`4x` + denom)** | Formula `400*reduce(SQ_WAIT_INST_LDS,sum)/reduce(SQ_WAVES,sum)/reduce(GRBM_GUI_ACTIVE,max)` applies a legacy `4x` quad-cycle factor to 1-cycle `SQ_WAIT_INST_LDS` and divides by `SQ_WAVES * GRBM_GUI_ACTIVE`. Use `100 * SQ_WAIT_INST_LDS / SQ_WAVE_CYCLES`. |
-| `LdsLatency` | **ALWAYS ZERO** | Depends on `SQ_INST_LEVEL_LDS`, which returns `0` on `gfx1151` even on pure LDS microbenchmarks. |
-| `GDSInsts` | **ALWAYS ZERO** | Global Data Share (GDS) was removed on RDNA 3 / 3.5 (`SQ_INSTS_GDS = 0`). |
-| `SIMD_UTILIZATION` | **CHECK SCALING** | Divides `SQ_BUSY_CYCLES` by `SIMD_NUM / 4 = 20`; prefer `WGPUtilization = 100 * SQG_BUSY_CYCLES / SQG_CYCLES`. |
-| `FETCH_SIZE`, `WRITE_SIZE` | **VERIFIED EXACT** | Match `64 / 128 / 256 MiB` reads and `64 MiB` writes to `100.00%` (count upstream of 32 MiB MALL). |
-| `MeanOccupancyPerCU`, `OccupancyPercent`, `L2CacheHit`, `LDSBankConflict`, `GPUBusy`, `WGPUtilization`, `MemUnitBusy`, `WriteUnitStalled` | **VERIFIED LIVE** | Match raw hardware counters and microbenchmark ground truth across all tested workloads. |
+| `ALUStalledByLDS` | **GRID-BIASED (`4 / B` bug)** | Formula `400*SQ_WAIT_INST_LDS/(SQ_WAVES*GRBM_GUI_ACTIVE)` equals `(4 / B) * true_stall%` where `B` is the number of sequential workgroup batches on the 40 CUs. It accidentally reads `59.37%` (vs. true `62.23%`) when `B = 4` (`640 WGs / 160 active`), but overreports `4x` at `B = 1` and underreports `10x` at `B = 40`. Use `100 * SQ_WAIT_INST_LDS / SQ_WAVE_CYCLES`. |
+| `LdsLatency` | **VERIFIED LIVE (`accumulate`)** | Returns **`517.48 cycles`** on 4-way LDS conflicts! Although raw `SQ_INST_LEVEL_LDS` reads `0`, `rocprofiler-sdk`'s `accumulate(SQ_INST_LEVEL_LDS, HIGH_RES)` activates the hardware accumulator mode. |
+| `SIMD_UTILIZATION` | **VERIFIED LIVE (`0..1`)** | Returns a `0..1` fraction (**`0.996`** on saturated 40-CU LDS, matching `WGPUtilization = 99.59%`). |
+| `GDSInsts` | **ALWAYS ZERO** | Returns `0.0` (Global Data Share removed on RDNA 3 / 3.5; `SQ_INSTS_GDS = 0`). |
+| `FETCH_SIZE`, `WRITE_SIZE` | **VERIFIED EXACT** | `FETCH_SIZE` matches `64 / 128 / 256 MiB` reads to `100.00%`; `WRITE_SIZE` measures `64,000.125 KiB` on a `64 MiB` store (`62.5 MiB` evicted + `1.5 MiB` retained dirty in `2 MiB` GL2). |
+| `MeanOccupancyPerCU`, `OccupancyPercent`, `LDSBankConflict`, `L2CacheHit`, `GPUBusy`, `WGPUtilization`, `WriteUnitStalled` | **VERIFIED LIVE** | Live verified on `gfx1151`: `MeanOccupancyPerCU = 31.15`, `OccupancyPercent = 95.70%`, `LDSBankConflict = 74.93%` (4-way), `GPUBusy = 100.0%`, `WGPUtilization = 99.59%`, `WriteUnitStalled = 60.97%`. |
 
 ---
 

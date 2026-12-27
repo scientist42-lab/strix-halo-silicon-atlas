@@ -47,7 +47,7 @@
   <text x="374" y="172" text-anchor="end" font-family="'IBM Plex Mono', 'DejaVu Sans Mono', monospace" font-size="9.8" font-weight="600" fill="#0f766e">6/10</text>
   <text x="382" y="172" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="9.8" fill="#334155">TC RAM data stall</text>
   <line x1="283" y1="186" x2="487" y2="186" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="283" y="197" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="9.6" fill="#64748b">SQ_WAIT_*: 1-cyc (ALUStalled 4x bug)</text>
+  <text x="283" y="197" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="9.6" fill="#64748b">SQ_WAIT_*: 1-cyc (ALUStalled 4/B bug)</text>
   <text x="283" y="212" font-family="'IBM Plex Sans', 'DejaVu Sans', Helvetica, Arial, sans-serif" font-size="9.6" fill="#64748b">WMMA raw PMCs: 0 (use --att)</text>
   <rect x="528" y="78" width="244" height="160" rx="5" fill="#f8fafc" stroke="#0f766e" stroke-width="1.35"/>
   <rect x="528" y="78" width="244" height="24" rx="5" fill="#0f766e"/>

@@ -37,6 +37,7 @@ Two architectural findings follow directly from this table:
 
 1. **Thrash-resistant MALL replacement:** Sequential scans at `40 MiB`, `48 MiB`, and `64 MiB` retain `86.9%`, `84.9%`, and `68.7%` hit rates (`579` to `729 GB/s`) rather than collapsing to `0%` as LRU would. Only at `128 MiB` does the hit rate fall to `0.65%`.
 2. **Direct non-temporal bypass proof:** On the exact same `16 MiB` buffer, switching from normal cached loads (`98.78%` MALL hit, `10.86 GB/s` DRAM) to `__builtin_nontemporal_load` drops the hardware MALL hit rate to `0.49%` (`215.69 GB/s` DRAM).
+3. **Live 8-PMC R/W and Per-Master `GCM`/`CCM` verification (`rr = 1.00`):** In two 8-PMC passes on DF 4.5, `GPU_READ_16M_MALL` measures `845.0 GB/s` Pre-MALL CS vs. `2.1 GB/s` DRAM RD (`99.8%` MALL hit) and `841.9 GB/s` GPU `GCM_R` (`0.4%` parity, CPU `CCM_R = 1.2 GB/s`); `GPU_READ_128M_DRAM` measures `235.3 GB/s` DRAM RD vs. `234.3 GB/s` `GCM_R` (`0.2%` hit); and `GPU_WRITE_128M_DRAM` (`205.2 GB/s` kernel) measures **`211.8 GB/s` DRAM WR (`0x01F:0xFFF`)** and **`205.7 GB/s` GPU `GCM_W`** (`0.2%` parity).
 
 *Artifact:* `results/df_mall_direct_counters.json`, `probes/probe_df_mall_counters.py`.
 
@@ -62,7 +63,7 @@ To isolate which GFX11 cache modifier prevents streaming traffic from evicting h
 
 Key hardware laws for `gfx1151`:
 
-1. **`dlc` is the hardware MALL-bypass bit, not `slc`:** `slc` and `glc+slc` without `dlc` evict `100%` of the hot buffer from MALL (`208 GB/s`). Adding `dlc` (or using `__builtin_nontemporal_load`) retains `93%` to `103%` of the hot buffer (`697` to `749 GB/s`).
+1. **`dlc` is the hardware MALL-bypass bit, not `slc` (confirmed via compiled `gfx1151` ISA):** `hipcc -O3 -S --cuda-device-only` emits `global_load_b128 ... off slc dlc` for `__builtin_nontemporal_load` and `global_store_b128 ... off glc slc dlc` for `__builtin_nontemporal_store`. `slc` and `glc+slc` without `dlc` evict `100%` of the hot buffer from MALL (`208 GB/s`), whereas adding `dlc` retains `93%` to `103%` (`697` to `749 GB/s`).
 2. **Normal cached stores pollute MALL with dirty writebacks:** A `64 MiB` cached write leaves `32 MiB` of dirty lines in MALL, cutting the subsequent `16 MiB` read down to `95.4 GB/s` (`2926 ns` GL1 read latency, `26.78` EA stall-to-busy). `__builtin_nontemporal_store` leaves the hot buffer completely intact at `770.4 GB/s`.
 3. **The 32 MiB MALL is physically shared with the Zen 5 CPU:** A `128 MiB` 16-thread CPU memory stream completely evicts the GPU's `16 MiB` hot buffer (`732.6` down to `211.4 GB/s`). Background CPU RAM activity during GPU inference therefore evicts GPU MALL residency in addition to sharing LPDDR5X bandwidth.
 
@@ -103,19 +104,20 @@ Large models (50 to 100 GB) reside almost entirely in GTT on Strix Halo (2 GiB c
 | `4 KiB` | `1..2 MiB` | `256..512` | `32..64 KiB` | `40.7..47.2` | Coalesced `2 MiB` PTE hit |
 | `4 KiB` | `16..64 MiB` | `4096..16384` | `512..2048 KiB` | `323.0..468.5` | Heavy TLB pressure |
 
-### 2.2 Allocator Comparison at `2 GiB` GTT (`hipMalloc` vs. `hipHostMalloc` vs. `mmap + hipHostRegister`)
+### 2.2 Allocator Comparison at `2 GiB` GTT (`hipMalloc` vs. `hipHostMalloc` vs. Verified `2 MiB THP` vs. `4 KiB` `hipHostRegister`)
 
-| Allocator (`2 GiB` GTT) | Contiguous Stream (GB/s) | Stream `UTCL2` Busy | `720 KiB` Scatter Write (GB/s) | Chase `512M` @ `64K` (ns) | Chase `2G` @ `2M` (ns) | `amd_iommu_0` PTE Misses |
-|---|---:|---:|---:|---:|---:|---:|
-| `hipMalloc(2 GiB)` | `232.4` | `99.8%` | `6.9` | `545.6` | `75.5` | `4646` |
-| `hipHostMalloc(2 GiB)` | `233.6` | `99.8%` | `6.9` | `564.2` | `141.8` | `1742` |
-| `mmap(MADV_HUGEPAGE) + hipHostRegister` | `230.2` | `99.5%` | `6.9` | `564.2` | `144.0` | `1612` |
-| `mmap(MADV_NOHUGEPAGE) + hipHostRegister` | `232.8` | `99.9%` | `9.3` | `683.9` | `159.3` | `7650` |
+| Allocator (`2 GiB` GTT) | Verified Host THP | Stream (GB/s) | Stream `UTCL2` | Coalesced `720K` Scatter | Uncoalesced `16B/thr` | `512M` @ `64K` (ns) | `2G` @ `2M` (ns) | `amd_iommu_0` PTE Misses |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `hipMalloc(2 GiB)` | n/a (GPU) | `233.4` | `1.0%` | `70.1 GB/s` (`0.0%` UTCL2) | `19.9 GB/s` | `232.5` | `83.2` | `16109` |
+| `hipHostMalloc(2 GiB)` | pinned | `231.1` | `5.1%` | `70.4 GB/s` (`0.0%` UTCL2) | `18.2 GB/s` | `223.6` | `141.5` | `511` |
+| `mmap(2M aligned, THP) + reg` | `2048 MiB` | `229.0` | `4.0%` | `68.7 GB/s` (`4.1%` UTCL2) | `20.2 GB/s` | `227.6` | `140.7` | `243` |
+| `mmap(4K NOHUGEPAGE) + reg` | `0 MiB` | `230.8` | `98.8%` | `54.6 GB/s` (`94.0%` UTCL2) | `13.3 GB/s` | `315.1` | `146.2` | `8126` |
 
-Two practical conclusions hold for large-model inference:
+Three practical conclusions hold for large-model inference:
 
-1. `hipMalloc` on Linux `7.3.9` maps true `2 MiB` GPU PTEs (`75.5 ns` UTCL2 hit across `2 GiB`), whereas `hipHostMalloc` and `hipHostRegister` miss `UTCL2` at `2 GiB` (`141.8` to `159.3 ns`).
-2. Under full 40-CU load, contiguous streaming hides `UTCL2` latency completely (`232.4 GB/s` even at `99.8%` `UTCL2` busy), whereas large-stride scattered writes (`720 KiB` stride, matching MoE activation quantization) collapse by `33.7x` to `6.9 GB/s`.
+1. **2 MiB alignment + THP dramatically lowers `UTCL2` and `IOMMU` overhead on `hipHostRegister`:** Aligning `mmap` to `2 MiB` with `MADV_HUGEPAGE` (confirmed `2048.0 MiB` in `/proc/self/smaps`) drops `GRBM_UTCL2_BUSY` from `98.8%` to `4.0%` (`24.7x`) on streaming and from `94.0%` to `4.1%` (`22.9x`) on coalesced scatter, lifts coalesced scatter throughput `+26%` (`54.6` to `68.7 GB/s`), and reduces `amd_iommu_0` PTE misses `33x` (`8126` to `243`).
+2. **`hipMalloc` still uniquely achieves `UTCL2` hit latency at `2 GiB` (`83.2 ns`):** Both `hipHostMalloc` (`141.5 ns`) and verified 2 MiB THP `hipHostRegister` (`140.7 ns`) match `hipMalloc` at `512 MiB` (`224` to `232 ns`), yet incur an extra translation step at `2 GiB` compared to `hipMalloc`.
+3. **Uncoalesced write amplification vs. pure TLB cost separated cleanly:** On `hipMalloc`, contiguous streaming hits `233.4 GB/s`, pure coalesced `512 B/wave` `720 KiB` scatter hits `70.1 GB/s` (`54.6 GB/s` on `4 KiB` pages), and uncoalesced `16 B/thread` scatter drops to `19.9 GB/s` (`13.3 GB/s` on `4 KiB`).
 
 *Artifact:* `results/mall_bypass_and_gpu_tlb.json`, `probes/probe_mall_and_tlb.py`.
 
@@ -181,16 +183,19 @@ Using `hipHostMalloc(..., hipHostMallocCoherent)` with system-scope atomics (`__
 
 - **Coherent atomic round-trip latency:** `846.3 ns` (`423.2 ns` one-way, `19x` faster than `hipDeviceSynchronize` at `8.0` to `8.5 us`).
 
-Comparing a single Zen 5 AVX-512 core (data warm in CPU L1/L2/L3) against a Radeon 8060S kernel (`RMSNorm` + dot reduction) establishes the exact offload threshold:
+Comparing a single Zen 5 AVX-512 core (both warm in CPU L1/L2/L3 and cold from a rotating `192 MiB` DRAM pool, with compiler barrier) against a Radeon 8060S kernel performing the same complete scalar reduction (`RMSNorm` + `atomicAdd` reduction) establishes the exact offload thresholds:
 
-| Tensor Size | Zen 5 AVX-512 (1T) | GPU Sync (`hipDeviceSynchronize`) | GPU Async (Stream) | Faster vs. Sync | Faster vs. Async |
-|---:|---:|---:|---:|---|---|
-| `1 KiB` | `0.003 us` | `8.48 us` | `2.20 us` | CPU (`2827x`) | CPU (`733x`) |
-| `16 KiB` | `0.054 us` | `8.05 us` | `2.19 us` | CPU (`149x`) | CPU (`41x`) |
-| `64 KiB` | `0.288 us` | `8.00 us` | `2.22 us` | CPU (`28x`) | CPU (`7.7x`) |
-| `256 KiB` | `1.077 us` | `10.11 us` | `3.74 us` | CPU (`9.4x`) | CPU (`3.5x`) |
-| `1 MiB` | `4.835 us` | `9.92 us` | `3.66 us` | CPU (`2.05x`) | GPU (`1.32x`) |
-| `4 MiB` | `26.913 us` | `12.99 us` | `7.45 us` | GPU (`2.07x`) | GPU (`3.61x`) |
+| Tensor Size | Zen 5 Warm (1T) | Zen 5 Cold DRAM (1T) | GPU Sync (`hipDeviceSynchronize`) | GPU Async (Stream) | Warm Winner (Async) | Cold Winner (Async) |
+|---:|---:|---:|---:|---:|---|---|
+| `1 KiB` | `0.004 us` | `0.034 us` | `7.80 us` | `2.19 us` | CPU (`548x`) | CPU (`64x`) |
+| `4 KiB` | `0.013 us` | `0.102 us` | `8.13 us` | `2.61 us` | CPU (`201x`) | CPU (`26x`) |
+| `16 KiB` | `0.051 us` | `0.422 us` | `9.58 us` | `3.94 us` | CPU (`77x`) | CPU (`9.3x`) |
+| `64 KiB` | `0.288 us` | `1.547 us` | `14.80 us` | `9.12 us` | CPU (`32x`) | CPU (`5.9x`) |
+| `256 KiB` | `1.137 us` | `6.454 us` | `27.32 us` | `19.66 us` | CPU (`17x`) | CPU (`3.05x`) |
+| `1 MiB` | `4.718 us` | `24.942 us` | `32.94 us` | `20.07 us` | CPU (`4.25x`) | GPU (`1.24x`) |
+| `4 MiB` | `28.945 us` | `107.158 us` | `35.64 us` | `24.69 us` | GPU (`1.17x`) | GPU (`4.34x`) |
+
+Even cold from LPDDR5X DRAM, a single Zen 5 core beats GPU async full reduction up to `256 KiB` (`6.45` vs. `19.66 us`) and GPU sync up to `1 MiB` (`24.94` vs. `32.94 us`). Note that multi-block GPU `atomicAdd` contention adds ~`15 us` at `>= 256 KiB` compared to partial block-sum kernels (`3.7 us` without cross-block reduction).
 
 *Artifact:* `results/uma_coherence_and_special_pmus.json`, `probes/probe_uma_and_gaps.py`.
 
@@ -209,12 +214,12 @@ Applying the 13-block hardware counter suite and live ATT (`--att`) to `llama.cp
 
 ---
 
-## 7. Methodological Notes and Known v1 Measurement Caveats
+## 7. Methodological Notes and Audit Resolutions
 
-An internal audit of the v1 probes and raw JSON outputs identified five methodological caveats documented here for full transparency (corresponding probe fixes are already landed in `probes/` for subsequent re-runs):
+An audit of the initial probes identified five methodological caveats; three were resolved directly via follow-up live-silicon runs and two remain explicit scope boundaries:
 
-1. **`E2b` `mmap_2M_THP_reg_2G` (`results/mall_bypass_and_gpu_tlb.json`):** Although `/sys/kernel/mm/transparent_hugepage/enabled` was `[always]`, the v1 `mmap(nullptr, 2 GiB, ...)` call returned an unaligned base address and reported `anon_huge_mb = 0.0`. Thus v1 proved that `hipMalloc` obtains true `2 MiB` GPU PTEs (`75.5 ns`) while `hipHostMalloc` and unaligned `hipHostRegister` miss `UTCL2` at `2 GiB` (`142` to `159 ns`), but did not yet verify `hipHostRegister` over confirmed 2 MiB host hugepages. `probes/probe_mall_and_tlb.py` now aligns `mmap` to `2 MiB` and records `thp_verified`.
-2. **`E2b` `720 KiB` scatter-write (`6.9 GB/s`):** In v1 `k_strided_scatter_720k`, each thread of a wave32 writes `16 B` to a distinct `4 KiB` page, combining uncoalesced `16 B / 128 B` sector write amplification with `UTCL2` translation misses. `probes/probe_mall_and_tlb.py` now adds `k_coalesced_tlb_scatter` (`512 B` coalesced per wave32 per page) to isolate pure TLB translation overhead cleanly.
-3. **`E5b` `1 KiB` CPU warm time (`0.003 us`) and GPU multi-block reduction:** Under `g++ -O3 -ffast-math`, repeated calls to `static rmsnorm_dot_1t` on an invariant `1 KiB` buffer allow cross-iteration pipelining below serial `sqrt + div` latency (`4` to `256 KiB` match physical Zen 5 L1D/L2 bandwidth at `222` to `315 GB/s`), and v1 `k_rmsnorm_dot` emitted per-block partial sums for `>= 4 KiB`. `probes/probe_uma_and_gaps.py` now enforces a compiler barrier (`__attribute__((noinline))` + `asm volatile`), full `atomicAdd` reduction on GPU, and an additional cold-DRAM CPU arm.
-4. **`E4b` small-batch GEMM crossover (`M = 8`):** Measured with untiled global-memory kernels (`k_gemm_wmma_iu8` vs. `k_gemm_sdot4`); LDS-tiled `MMQ` or `rocBLAS` implementations may shift the exact crossover batch size.
-5. **Clock scaling in `3C` (`T6_128M_x2`):** Under `DPM=auto`, effective SCLK dropped to `1368 MHz` on `T6_128M_x2` (`2849 MHz` on `64M`, `2829 MHz` on `128M NT`). Normalizing `GL1C_GL2_REQ_READ_LATENCY / GL1C_REQ_MISS` by `eff_SCLK` removes clock distortion from nanosecond latency, while controlled bandwidth sweeps should pair `amd_df` with `gpu_metrics_v3_0` clocks and optional `DPM=high` checks.
+1. **Resolved (`E2b` 2 MiB THP + `smaps` VMA parser):** The initial `/proc/self/smaps` parser rejected VMA header lines containing `:` (`00:00`), and `mmap(nullptr, ...)` was unaligned. Fixing both verified `2048.0 MiB` (`100%`) 2 MiB THP backing and exposed the `24.7x` `UTCL2` drop (`98.8%` to `4.0%`) and `33x` IOMMU miss drop in Section 2.2.
+2. **Resolved (`E2b` coalesced vs. uncoalesced scatter):** Adding `k_coalesced_tlb_scatter` (`512 B/wave` coalesced per page) cleanly separated pure `4 KiB` vs. `2 MiB` PTE fragmentation (`70.1` vs. `54.6 GB/s`, `-26%`) from uncoalesced `16 B/thread` write amplification (`19.9` vs. `13.3 GB/s`).
+3. **Resolved (`E5b` warm/cold CPU barrier + full GPU reduction):** Adding `__attribute__((noinline))` + compiler barrier, a `192 MiB` cold-DRAM arm, and full GPU `atomicAdd` scalar reduction updated Section 5 (cold CPU wins `<= 256 KiB` async / `<= 1 MiB` sync; warm CPU wins `<= 1 MiB` async).
+4. **Scope boundary (`E4b` small-batch GEMM crossover `M = 8`):** Measured with untiled global-memory kernels (`k_gemm_wmma_iu8` vs. `k_gemm_sdot4`); LDS-tiled `MMQ` or `rocBLAS` implementations may shift the exact crossover batch size.
+5. **Scope boundary (`3C` `DPM=auto` SCLK scaling on `T6_128M_x2`):** Effective SCLK dropped to `1368 MHz` under `DPM=auto` (`2849 MHz` on `64M`, `2829 MHz` on `128M NT`). Normalizing `GL1C_GL2_REQ_READ_LATENCY / GL1C_REQ_MISS` by `eff_SCLK` removes clock distortion from nanosecond latency; controlled throughput sweeps should record `gpu_metrics_v3_0` clocks alongside `amd_df`.

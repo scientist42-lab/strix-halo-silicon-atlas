@@ -27,34 +27,34 @@ Exhaustive searchable reference of all **255 raw GPU hardware counters** across 
 
 ## Audit of Non-Trivial Derived Metrics (`ROCm 10.2` `config.yaml`)
 
-Out of `155` `gfx1151` derived expressions (`131` simple `_sum`/`_max`/`_min`/`_avr` reductions + `24` composite metrics), three composite formulas are broken or permanently zero on `gfx1151`:
+Out of `155` `gfx1151` derived expressions (`131` simple `_sum`/`_max`/`_min`/`_avr` reductions + `24` composite metrics), every key metric was live-tested individually on `gfx1151` (combining >4 `GL2C` or `accumulate` metrics in one pass triggers `rocprofv3` slot abort `rc=-6`):
 
 | Derived Metric | Status on `gfx1151` | ROCm 10.2 Expression | Audit Finding |
 |---|---|---|---|
-| `ALUStalledByLDS` | **BROKEN (4x + denom)** | `400*reduce(SQ_WAIT_INST_LDS,sum)/reduce(SQ_WAVES,sum)/reduce(GRBM_GUI_ACTIVE,max)` | Uses legacy 400* quad-cycle factor on 1-cycle SQ_WAIT_INST_LDS and divides by SQ_WAVES * GRBM_GUI_ACTIVE instead of SQ_WAVE_CYCLES. Use 100 * SQ_WAIT_INST_LDS / SQ_WAVE_CYCLES. |
+| `ALUStalledByLDS` | **GRID-BIASED (4/B bug)** | `400*reduce(SQ_WAIT_INST_LDS,sum)/reduce(SQ_WAVES,sum)/reduce(GRBM_GUI_ACTIVE,max)` | Formula 400*SQ_WAIT_INST_LDS/(SQ_WAVES*GRBM_GUI_ACTIVE) scales as (4/B)*true_stall% where B is sequential WG batches: reads 59.4% vs 62.2% when B=4, but overreports 4x at B=1 and underreports 10x at B=40. Use 100*SQ_WAIT_INST_LDS/SQ_WAVE_CYCLES. |
 | `CU_NUM` | **HW CONSTANT** | `simd_count/simd_per_cu` | 40 CUs on Radeon 8060S (gfx1151). |
 | `FETCH_SIZE` | **VERIFIED EXACT** | `(GL2C_EA_RDREQ_32B_sum*32+GL2C_EA_RDREQ_64B_sum*64+GL2C_EA_RDREQ_96B_sum*96+GL2C_EA_RDREQ_128B_sum*128)/1024` | ROCm #2352 fixed in ROCm 10.2: GL2C_EA_RDREQ_128B * 128 / 1024 matches 64/128/256 MiB to 100.00% (counts upstream of 32 MiB MALL). |
-| `GDSInsts` | **ALWAYS ZERO** | `reduce(SQ_INSTS_GDS,sum)/reduce(SQ_WAVES,sum)` | Global Data Share (GDS) was removed on RDNA 3 / 3.5 (SQ_INSTS_GDS = 0). |
-| `GPUBusy` | **VERIFIED LIVE** | `100*reduce(GRBM_GUI_ACTIVE,max)/reduce(GRBM_COUNT,max)` | 100 * GRBM_GUI_ACTIVE / GRBM_COUNT. |
+| `GDSInsts` | **ALWAYS ZERO** | `reduce(SQ_INSTS_GDS,sum)/reduce(SQ_WAVES,sum)` | Global Data Share (GDS) was removed on RDNA 3 / 3.5 (live verified 0.0; SQ_INSTS_GDS = 0). |
+| `GPUBusy` | **VERIFIED LIVE** | `100*reduce(GRBM_GUI_ACTIVE,max)/reduce(GRBM_COUNT,max)` | 100 * GRBM_GUI_ACTIVE / GRBM_COUNT (live verified 100.0%). |
 | `GPU_UTIL` | **VERIFIED LIVE** | `100*reduce(GRBM_GUI_ACTIVE,max)/reduce(GRBM_COUNT,max)` | Alias of GPUBusy. |
 | `L2CacheHit` | **VERIFIED LIVE** | `100*reduce(GL2C_HIT,sum)/(reduce(GL2C_HIT,sum)+reduce(GL2C_MISS,sum))` | 100 * GL2C_HIT / (GL2C_HIT + GL2C_MISS); drops from 95.9% at 2 MiB to 0.01% at 8 MiB. |
-| `LDSBankConflict` | **VERIFIED LIVE** | `100*reduce(SQC_LDS_BANK_CONFLICT,sum)/reduce(SQC_LDS_IDX_ACTIVE,sum)` | 100 * SQC_LDS_BANK_CONFLICT / SQC_LDS_IDX_ACTIVE; 0.0% clean/padded, 49.9% 2-way, 74.9% 4-way, 96.9% 32-way. |
-| `LdsLatency` | **ALWAYS ZERO** | `reduce(accumulate(SQ_INST_LEVEL_LDS, HIGH_RES),sum)/reduce(SQ_INSTS_LDS,sum)` | Depends on SQ_INST_LEVEL_LDS which returns 0 on gfx1151 even during pure LDS benchmarks. |
+| `LDSBankConflict` | **VERIFIED LIVE** | `100*reduce(SQC_LDS_BANK_CONFLICT,sum)/reduce(SQC_LDS_IDX_ACTIVE,sum)` | 100 * SQC_LDS_BANK_CONFLICT / SQC_LDS_IDX_ACTIVE; live verified 74.93% on 4-way LDS (0.0% clean/padded). |
+| `LdsLatency` | **VERIFIED LIVE (accumulate)** | `reduce(accumulate(SQ_INST_LEVEL_LDS, HIGH_RES),sum)/reduce(SQ_INSTS_LDS,sum)` | Returns 517.48 cycles on 4-way LDS conflict via rocprofiler-sdk accumulate(SQ_INST_LEVEL_LDS, HIGH_RES) even though raw SQ_INST_LEVEL_LDS alone reads 0. |
 | `MAX_WAVE_SIZE` | **HW CONSTANT** | `wave_front_size` | 32 (Wave32 native on RDNA 3.5). |
 | `MeanOccupancyPerActiveCU` | **VERIFIED LIVE** | `reduce(SQ_WAVE_CYCLES,sum)/reduce(SQ_BUSY_CYCLES,sum)` | SQ_WAVE_CYCLES / SQ_BUSY_CYCLES. |
-| `MeanOccupancyPerCU` | **VERIFIED EXACT** | `reduce(SQ_WAVE_CYCLES,sum)/reduce(GRBM_GUI_ACTIVE,max)/CU_NUM` | Uses 1-cycle SQ_WAVE_CYCLES / GRBM_GUI_ACTIVE / 40 without legacy 4x scaling; reaches 31.7 waves/CU on WMMA peak. |
+| `MeanOccupancyPerCU` | **VERIFIED EXACT** | `reduce(SQ_WAVE_CYCLES,sum)/reduce(GRBM_GUI_ACTIVE,max)/CU_NUM` | Uses 1-cycle SQ_WAVE_CYCLES / GRBM_GUI_ACTIVE / 40 without legacy 4x scaling; live verified 31.15 waves/CU on LDS and 31.7 on WMMA. |
 | `MemUnitBusy` | **VERIFIED LIVE** | `100*reduce(TA_TA_BUSY,max)/reduce(GRBM_GUI_ACTIVE,max)` | 100 * TA_TA_BUSY / GRBM_GUI_ACTIVE. |
-| `OccupancyPercent` | **VERIFIED EXACT** | `100*reduce(SQ_WAVE_CYCLES,sum)/reduce(GRBM_GUI_ACTIVE,max)/CU_NUM/32` | Normalizes MeanOccupancyPerCU against 32 wave32/CU hardware ceiling (98.9% at 31.7 waves/CU). |
+| `OccupancyPercent` | **VERIFIED EXACT** | `100*reduce(SQ_WAVE_CYCLES,sum)/reduce(GRBM_GUI_ACTIVE,max)/CU_NUM/32` | Normalizes MeanOccupancyPerCU against 32 wave32/CU hardware ceiling (live verified 95.70% on 4-way LDS). |
 | `SALUInsts` | **VERIFIED LIVE** | `reduce(SQ_INSTS_SALU,sum)/reduce(SQ_WAVES,sum)` | SQ_INSTS_SALU / SQ_WAVES. |
 | `SE_NUM` | **HW CONSTANT** | `array_count/simd_arrays_per_engine` | Shader Engine count. |
 | `SFetchInsts` | **VERIFIED LIVE** | `reduce(SQ_INSTS_SMEM,sum)/reduce(SQ_WAVES,sum)` | SQ_INSTS_SMEM / SQ_WAVES. |
 | `SIMD_NUM` | **HW CONSTANT** | `simd_count` | 80 SIMD32 units (20 WGPs x 4 SIMD32). |
-| `SIMD_UTILIZATION` | **CHECK SCALING** | `reduce(SQ_BUSY_CYCLES,sum)/reduce(GRBM_COUNT,max)/(SIMD_NUM/4)` | Divides SQ_BUSY_CYCLES by (SIMD_NUM / 4 = 20); prefer WGPUtilization = 100 * SQG_BUSY_CYCLES / SQG_CYCLES. |
+| `SIMD_UTILIZATION` | **VERIFIED LIVE (0..1)** | `reduce(SQ_BUSY_CYCLES,sum)/reduce(GRBM_COUNT,max)/(SIMD_NUM/4)` | Reports 0..1 fraction (0.996 on saturated 40-CU LDS kernel, matching WGPUtilization = 99.59%). |
 | `VALUInsts` | **VERIFIED LIVE** | `reduce(SQ_INSTS_VALU,sum)/reduce(SQ_WAVES,sum)` | SQ_INSTS_VALU / SQ_WAVES. |
-| `WGPUtilization` | **VERIFIED LIVE** | `100*reduce(SQG_BUSY_CYCLES,sum)/reduce(SQG_CYCLES,sum)` | 100 * SQG_BUSY_CYCLES / SQG_CYCLES across all 20 WGPs. |
-| `WRITE_SIZE` | **VERIFIED EXACT** | `((GL2C_MC_WRREQ_sum-GL2C_EA_WRREQ_64B_sum)*32+GL2C_EA_WRREQ_64B_sum*64)/1024` | Matches exact 64.000 MiB (1,024,000 * 64 B) on 64 MiB store calibration. |
+| `WGPUtilization` | **VERIFIED LIVE** | `100*reduce(SQG_BUSY_CYCLES,sum)/reduce(SQG_CYCLES,sum)` | 100 * SQG_BUSY_CYCLES / SQG_CYCLES across all 20 WGPs (live verified 99.59%). |
+| `WRITE_SIZE` | **VERIFIED EXACT** | `((GL2C_MC_WRREQ_sum-GL2C_EA_WRREQ_64B_sum)*32+GL2C_EA_WRREQ_64B_sum*64)/1024` | Live verified 64,000.125 KiB on 64 MiB store (62.5 MiB evicted from GL2 + 1.5 MiB retained dirty in 2 MiB GL2). |
 | `Wavefronts` | **VERIFIED LIVE** | `reduce(SQ_WAVES,sum)` | Total wave32 wavefronts launched (reduce(SQ_WAVES, sum)). |
-| `WriteUnitStalled` | **VERIFIED LIVE** | `100*GL2C_WRREQ_STALL_max/reduce(GRBM_GUI_ACTIVE,max)` | 100 * GL2C_WRREQ_STALL_max / GRBM_GUI_ACTIVE. |
+| `WriteUnitStalled` | **VERIFIED LIVE** | `100*GL2C_WRREQ_STALL_max/reduce(GRBM_GUI_ACTIVE,max)` | 100 * GL2C_WRREQ_STALL_max / GRBM_GUI_ACTIVE (live verified 60.97% on 64 MiB store). |
 
 ## SQ
 

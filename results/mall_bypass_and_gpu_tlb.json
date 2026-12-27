@@ -1,5 +1,53 @@
 {
-  "e1_compiled_isa": {},
+  "e1_compiled_isa": {
+    "_Z12k_inter_readILi0EEvPK15HIP_vector_typeIfLj4EEPfm": [
+      "global_load_b128 v[8:11], v[6:7], off",
+      "global_store_b32 v0, v1, s[6:7]"
+    ],
+    "_Z12k_inter_readILi1EEvPK15HIP_vector_typeIfLj4EEPfm": [
+      "global_load_b128 v[8:11], v[6:7], off slc dlc",
+      "global_store_b32 v0, v1, s[6:7]"
+    ],
+    "_Z12k_inter_readILi2EEvPK15HIP_vector_typeIfLj4EEPfm": [
+      "global_load_b128 v[8:11], v[6:7], off glc",
+      "global_store_b32 v0, v1, s[6:7]"
+    ],
+    "_Z12k_inter_readILi3EEvPK15HIP_vector_typeIfLj4EEPfm": [
+      "global_load_b128 v[8:11], v[6:7], off slc",
+      "global_store_b32 v0, v1, s[6:7]"
+    ],
+    "_Z12k_inter_readILi4EEvPK15HIP_vector_typeIfLj4EEPfm": [
+      "global_load_b128 v[8:11], v[6:7], off dlc",
+      "global_store_b32 v0, v1, s[6:7]"
+    ],
+    "_Z12k_inter_readILi5EEvPK15HIP_vector_typeIfLj4EEPfm": [
+      "global_load_b128 v[8:11], v[6:7], off glc slc",
+      "global_store_b32 v0, v1, s[6:7]"
+    ],
+    "_Z12k_inter_readILi6EEvPK15HIP_vector_typeIfLj4EEPfm": [
+      "global_load_b128 v[8:11], v[6:7], off glc slc dlc",
+      "global_store_b32 v0, v1, s[6:7]"
+    ],
+    "_Z12k_inter_readILi7EEvPK15HIP_vector_typeIfLj4EEPfm": [
+      "global_load_b128 v[8:11], v[6:7], off slc dlc",
+      "global_store_b32 v0, v1, s[6:7]"
+    ],
+    "_Z13k_inter_writeILi0EEvP15HIP_vector_typeIfLj4EEm": [
+      "global_store_b128 v[6:7], v[0:3], off offset:-8"
+    ],
+    "_Z13k_inter_writeILi1EEvP15HIP_vector_typeIfLj4EEm": [
+      "global_store_b128 v[6:7], v[0:3], off offset:-8 glc slc dlc"
+    ],
+    "_Z13k_inter_writeILi2EEvP15HIP_vector_typeIfLj4EEm": [
+      "global_store_b128 v[6:7], v[0:3], off glc"
+    ],
+    "_Z13k_inter_writeILi3EEvP15HIP_vector_typeIfLj4EEm": [
+      "global_store_b128 v[6:7], v[0:3], off slc"
+    ],
+    "_Z13k_inter_writeILi4EEvP15HIP_vector_typeIfLj4EEm": [
+      "global_store_b128 v[6:7], v[0:3], off glc slc"
+    ]
+  },
   "e1_mall_bypass": {
     "hot_ref_gbs": 732.63,
     "cold_ref_gbs": 216.65,
@@ -414,36 +462,42 @@
       "alloc_id": 0,
       "name": "hipMalloc_2G",
       "anon_huge_mb": 0.0,
-      "stream_2g_gbs": 232.37,
-      "scatter_720k_gbs": 6.88,
-      "scatter_ms": 19.516,
-      "lat_512m_64k_ns": 545.63,
-      "lat_2g_2m_ns": 75.5,
-      "stream_utcl2_pct": 99.8,
-      "scatter_utcl2_pct": 99.9,
+      "thp_verified": false,
+      "stream_2g_gbs": 233.41,
+      "scatter_720k_gbs": 19.88,
+      "scatter_ms": 6.752,
+      "coalesced_scatter_gbs": 70.11,
+      "lat_512m_64k_ns": 232.49,
+      "lat_2g_2m_ns": 83.23,
+      "stream_utcl2_pct": 1.0,
+      "scatter_utcl2_pct": 0.5,
+      "coalesced_scatter_utcl2_pct": 0.0,
       "iommu_delta": {
-        "mem_trans_total": 18604486,
-        "pte_hit": 36149,
-        "pte_mis": 4646,
+        "mem_trans_total": 129059,
+        "pte_hit": 112950,
+        "pte_mis": 16109,
         "pt_read_tot": 0,
-        "pass_untrans": 0
+        "pass_untrans": 174
       }
     },
     {
       "alloc_id": 1,
       "name": "hipHostMalloc_2G",
       "anon_huge_mb": 0.0,
-      "stream_2g_gbs": 233.6,
-      "scatter_720k_gbs": 6.92,
-      "scatter_ms": 19.387,
-      "lat_512m_64k_ns": 564.22,
-      "lat_2g_2m_ns": 141.79,
-      "stream_utcl2_pct": 99.8,
-      "scatter_utcl2_pct": 100.0,
+      "thp_verified": false,
+      "stream_2g_gbs": 231.11,
+      "scatter_720k_gbs": 18.21,
+      "scatter_ms": 7.37,
+      "coalesced_scatter_gbs": 70.36,
+      "lat_512m_64k_ns": 223.63,
+      "lat_2g_2m_ns": 141.5,
+      "stream_utcl2_pct": 5.1,
+      "scatter_utcl2_pct": 0.6,
+      "coalesced_scatter_utcl2_pct": 0.0,
       "iommu_delta": {
-        "mem_trans_total": 17672919,
-        "pte_hit": 2378,
-        "pte_mis": 1742,
+        "mem_trans_total": 1413,
+        "pte_hit": 902,
+        "pte_mis": 511,
         "pt_read_tot": 0,
         "pass_untrans": 0
       }
@@ -452,39 +506,49 @@
       "alloc_id": 2,
       "name": "mmap_4K_reg_2G",
       "anon_huge_mb": 0.0,
-      "stream_2g_gbs": 232.77,
-      "scatter_720k_gbs": 9.35,
-      "scatter_ms": 14.36,
-      "lat_512m_64k_ns": 683.9,
-      "lat_2g_2m_ns": 159.26,
-      "stream_utcl2_pct": 99.9,
+      "thp_verified": false,
+      "stream_2g_gbs": 230.75,
+      "scatter_720k_gbs": 13.34,
+      "scatter_ms": 10.06,
+      "coalesced_scatter_gbs": 54.59,
+      "lat_512m_64k_ns": 315.09,
+      "lat_2g_2m_ns": 146.2,
+      "stream_utcl2_pct": 98.8,
       "scatter_utcl2_pct": 100.0,
+      "coalesced_scatter_utcl2_pct": 94.0,
       "iommu_delta": {
-        "mem_trans_total": 17744416,
-        "pte_hit": 14802,
-        "pte_mis": 7650,
+        "mem_trans_total": 46140,
+        "pte_hit": 38014,
+        "pte_mis": 8126,
         "pt_read_tot": 0,
-        "pass_untrans": 0
+        "pass_untrans": 342
       }
     },
     {
       "alloc_id": 3,
       "name": "mmap_2M_THP_reg_2G",
-      "anon_huge_mb": 0.0,
-      "stream_2g_gbs": 230.2,
-      "scatter_720k_gbs": 6.87,
-      "scatter_ms": 19.524,
-      "lat_512m_64k_ns": 564.19,
-      "lat_2g_2m_ns": 144.03,
-      "stream_utcl2_pct": 99.5,
-      "scatter_utcl2_pct": 99.9,
+      "anon_huge_mb": 2048.0,
+      "thp_verified": true,
+      "stream_2g_gbs": 229.0,
+      "scatter_720k_gbs": 20.21,
+      "scatter_ms": 6.642,
+      "coalesced_scatter_gbs": 68.66,
+      "lat_512m_64k_ns": 227.56,
+      "lat_2g_2m_ns": 140.7,
+      "stream_utcl2_pct": 4.0,
+      "scatter_utcl2_pct": 3.9,
+      "coalesced_scatter_utcl2_pct": 4.1,
       "iommu_delta": {
-        "mem_trans_total": 17729757,
-        "pte_hit": 2779,
-        "pte_mis": 1612,
+        "mem_trans_total": 1385,
+        "pte_hit": 1142,
+        "pte_mis": 243,
         "pt_read_tot": 0,
         "pass_untrans": 0
       }
     }
+  ],
+  "e2b_thp_smaps_verification": [
+    "THP_CHECK mode=MADV_NOHUGEPAGE anon_huge_mb=0.0",
+    "THP_CHECK mode=MADV_HUGEPAGE anon_huge_mb=2048.0"
   ]
 }

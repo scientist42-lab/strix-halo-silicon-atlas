@@ -362,11 +362,10 @@ static size_t check_anon_hugepages_kb(void * ptr) {
     uintptr_t target = reinterpret_cast<uintptr_t>(ptr);
     bool in_vma = false;
     while (std::getline(f, line)) {
-        if (line.find('-') != std::string::npos && line.find(':') == std::string::npos) {
-            unsigned long lo = 0, hi = 0;
-            if (std::sscanf(line.c_str(), "%lx-%lx", &lo, &hi) == 2) {
-                in_vma = (target >= lo && target < hi);
-            }
+        unsigned long lo = 0, hi = 0;
+        char perm[8] = {};
+        if (std::sscanf(line.c_str(), "%lx-%lx %7s", &lo, &hi, perm) == 3 && (perm[0] == 'r' || perm[0] == '-')) {
+            in_vma = (target >= lo && target < hi);
         } else if (in_vma && line.rfind("AnonHugePages:", 0) == 0) {
             size_t kb = 0;
             std::sscanf(line.c_str(), "AnonHugePages: %zu kB", &kb);
@@ -649,18 +648,19 @@ def main() -> None:
         assert cp.returncode == 0, f"E1 hipcc failed:\n{cp.stderr}"
         print("[BUILD] E1 MALL probe OK", flush=True)
 
-        # Inspect compiled GFX1151 device ISA directly via --genco + llvm-objdump
-        co = Path(bdir) / "e1.co"
-        subprocess.run([HIPCC, "-O3", "--genco", "--offload-arch=gfx1151", str(e1_src), "-o", str(co)], capture_output=True, text=True, timeout=60)
-        if co.exists():
-            od = subprocess.run([OBJDUMP, "-d", str(co)], capture_output=True, text=True)
+        # Inspect compiled GFX1151 device ISA directly via --cuda-device-only -S
+        e1_asm = Path(bdir) / "e1.s"
+        subprocess.run([HIPCC, "-O3", "-S", "--cuda-device-only", "--offload-arch=gfx1151", str(e1_src), "-o", str(e1_asm)], capture_output=True, text=True, timeout=60)
+        if e1_asm.exists():
             cur_fn = ""
             by_fn: dict[str, list[str]] = defaultdict(list)
-            for ln in od.stdout.splitlines():
-                if ln.endswith(">:") and ("k_inter_read" in ln or "k_inter_write" in ln):
-                    cur_fn = ln.strip()
-                elif cur_fn and ("global_load" in ln or "global_store" in ln):
-                    by_fn[cur_fn].append(ln.strip())
+            for ln in e1_asm.read_text().splitlines():
+                s = ln.strip()
+                m_fn = re.match(r"^(_Z\w+):", s)
+                if m_fn:
+                    cur_fn = m_fn.group(1)
+                elif cur_fn and ("k_inter_read" in cur_fn or "k_inter_write" in cur_fn) and ("global_load" in s or "global_store" in s):
+                    by_fn[cur_fn].append(s)
             report["e1_compiled_isa"] = dict(by_fn)
             print("\n=== E1 Compiled GFX1151 ISA (NT builtins vs ISA modifiers) ===", flush=True)
             for fn, ls in sorted(by_fn.items()):

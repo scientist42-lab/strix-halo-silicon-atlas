@@ -165,20 +165,20 @@ ZERO_WAVE64_CWSR = {
 
 DERIVED_AUDIT_NOTES: dict[str, tuple[str, str]] = {
     "ALUStalledByLDS": (
-        "BROKEN (4x + denom)",
-        "Uses legacy 400* quad-cycle factor on 1-cycle SQ_WAIT_INST_LDS and divides by SQ_WAVES * GRBM_GUI_ACTIVE instead of SQ_WAVE_CYCLES. Use 100 * SQ_WAIT_INST_LDS / SQ_WAVE_CYCLES.",
+        "GRID-BIASED (4/B bug)",
+        "Formula 400*SQ_WAIT_INST_LDS/(SQ_WAVES*GRBM_GUI_ACTIVE) scales as (4/B)*true_stall% where B is sequential WG batches: reads 59.4% vs 62.2% when B=4, but overreports 4x at B=1 and underreports 10x at B=40. Use 100*SQ_WAIT_INST_LDS/SQ_WAVE_CYCLES.",
     ),
     "LdsLatency": (
-        "ALWAYS ZERO",
-        "Depends on SQ_INST_LEVEL_LDS which returns 0 on gfx1151 even during pure LDS benchmarks.",
+        "VERIFIED LIVE (accumulate)",
+        "Returns 517.48 cycles on 4-way LDS conflict via rocprofiler-sdk accumulate(SQ_INST_LEVEL_LDS, HIGH_RES) even though raw SQ_INST_LEVEL_LDS alone reads 0.",
     ),
     "GDSInsts": (
         "ALWAYS ZERO",
-        "Global Data Share (GDS) was removed on RDNA 3 / 3.5 (SQ_INSTS_GDS = 0).",
+        "Global Data Share (GDS) was removed on RDNA 3 / 3.5 (live verified 0.0; SQ_INSTS_GDS = 0).",
     ),
     "SIMD_UTILIZATION": (
-        "CHECK SCALING",
-        "Divides SQ_BUSY_CYCLES by (SIMD_NUM / 4 = 20); prefer WGPUtilization = 100 * SQG_BUSY_CYCLES / SQG_CYCLES.",
+        "VERIFIED LIVE (0..1)",
+        "Reports 0..1 fraction (0.996 on saturated 40-CU LDS kernel, matching WGPUtilization = 99.59%).",
     ),
     "FETCH_SIZE": (
         "VERIFIED EXACT",
@@ -186,23 +186,23 @@ DERIVED_AUDIT_NOTES: dict[str, tuple[str, str]] = {
     ),
     "WRITE_SIZE": (
         "VERIFIED EXACT",
-        "Matches exact 64.000 MiB (1,024,000 * 64 B) on 64 MiB store calibration.",
+        "Live verified 64,000.125 KiB on 64 MiB store (62.5 MiB evicted from GL2 + 1.5 MiB retained dirty in 2 MiB GL2).",
     ),
     "MeanOccupancyPerCU": (
         "VERIFIED EXACT",
-        "Uses 1-cycle SQ_WAVE_CYCLES / GRBM_GUI_ACTIVE / 40 without legacy 4x scaling; reaches 31.7 waves/CU on WMMA peak.",
+        "Uses 1-cycle SQ_WAVE_CYCLES / GRBM_GUI_ACTIVE / 40 without legacy 4x scaling; live verified 31.15 waves/CU on LDS and 31.7 on WMMA.",
     ),
     "OccupancyPercent": (
         "VERIFIED EXACT",
-        "Normalizes MeanOccupancyPerCU against 32 wave32/CU hardware ceiling (98.9% at 31.7 waves/CU).",
+        "Normalizes MeanOccupancyPerCU against 32 wave32/CU hardware ceiling (live verified 95.70% on 4-way LDS).",
     ),
     "L2CacheHit": ("VERIFIED LIVE", "100 * GL2C_HIT / (GL2C_HIT + GL2C_MISS); drops from 95.9% at 2 MiB to 0.01% at 8 MiB."),
-    "LDSBankConflict": ("VERIFIED LIVE", "100 * SQC_LDS_BANK_CONFLICT / SQC_LDS_IDX_ACTIVE; 0.0% clean/padded, 49.9% 2-way, 74.9% 4-way, 96.9% 32-way."),
-    "GPUBusy": ("VERIFIED LIVE", "100 * GRBM_GUI_ACTIVE / GRBM_COUNT."),
+    "LDSBankConflict": ("VERIFIED LIVE", "100 * SQC_LDS_BANK_CONFLICT / SQC_LDS_IDX_ACTIVE; live verified 74.93% on 4-way LDS (0.0% clean/padded)."),
+    "GPUBusy": ("VERIFIED LIVE", "100 * GRBM_GUI_ACTIVE / GRBM_COUNT (live verified 100.0%)."),
     "GPU_UTIL": ("VERIFIED LIVE", "Alias of GPUBusy."),
-    "WGPUtilization": ("VERIFIED LIVE", "100 * SQG_BUSY_CYCLES / SQG_CYCLES across all 20 WGPs."),
+    "WGPUtilization": ("VERIFIED LIVE", "100 * SQG_BUSY_CYCLES / SQG_CYCLES across all 20 WGPs (live verified 99.59%)."),
     "MemUnitBusy": ("VERIFIED LIVE", "100 * TA_TA_BUSY / GRBM_GUI_ACTIVE."),
-    "WriteUnitStalled": ("VERIFIED LIVE", "100 * GL2C_WRREQ_STALL_max / GRBM_GUI_ACTIVE."),
+    "WriteUnitStalled": ("VERIFIED LIVE", "100 * GL2C_WRREQ_STALL_max / GRBM_GUI_ACTIVE (live verified 60.97% on 64 MiB store)."),
     "MeanOccupancyPerActiveCU": ("VERIFIED LIVE", "SQ_WAVE_CYCLES / SQ_BUSY_CYCLES."),
     "VALUInsts": ("VERIFIED LIVE", "SQ_INSTS_VALU / SQ_WAVES."),
     "SALUInsts": ("VERIFIED LIVE", "SQ_INSTS_SALU / SQ_WAVES."),
@@ -391,7 +391,7 @@ def main() -> None:
         "",
         "## Audit of Non-Trivial Derived Metrics (`ROCm 10.2` `config.yaml`)",
         "",
-        "Out of `155` `gfx1151` derived expressions (`131` simple `_sum`/`_max`/`_min`/`_avr` reductions + `24` composite metrics), three composite formulas are broken or permanently zero on `gfx1151`:",
+        "Out of `155` `gfx1151` derived expressions (`131` simple `_sum`/`_max`/`_min`/`_avr` reductions + `24` composite metrics), every key metric was live-tested individually on `gfx1151` (combining >4 `GL2C` or `accumulate` metrics in one pass triggers `rocprofv3` slot abort `rc=-6`):",
         "",
         "| Derived Metric | Status on `gfx1151` | ROCm 10.2 Expression | Audit Finding |",
         "|---|---|---|---|",

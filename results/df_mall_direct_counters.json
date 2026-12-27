@@ -3,7 +3,10 @@
   "formula": {
     "cs_total_read_beats": "sum_{k=0..15} amd_df(event=0x005 + k*0x40, umask=0x20) * 64B",
     "cs_dram_miss_beats": "sum_{k=0..15} amd_df(event=0x005 + k*0x40, umask=0x08) * 64B",
-    "mall_hit_rate": "1 - sum(um=0x08) / sum(um=0x20)"
+    "mall_hit_rate": "1 - sum(um=0x08) / sum(um=0x20)",
+    "cs_dram_write_beats": "sum_{k=0..15} amd_df(event=0x01F + k*0x40, umask=0xFFF) * 64B",
+    "per_master_gpu_gcm": "amd_df(event=0x41F + k*0x40, k=0..7, umask=0xFFE read / 0xFFF write) * 64B",
+    "per_master_cpu_ccm": "amd_df(event=0x61E CCD0 / 0x65E CCD1, umask=0xFFE read / 0xFFF write) * 64B"
   },
   "cliff_sweep": [
     {
@@ -135,6 +138,80 @@
       "cv_total": 0.0059,
       "cv_miss": 0.006,
       "min_rr": 1.0
+    }
+  ],
+  "rw_and_per_master_8pmc": [
+    {
+      "tag": "GPU_READ_16M_MALL",
+      "kernel_gbs": 947.07,
+      "pass_a_rr": 1.0,
+      "dram_rd_gbs": 2.11,
+      "pre_mall_rd_gbs": 845.05,
+      "dram_wr_gbs": 0.54,
+      "mall_hit_pct": 99.75,
+      "pass_b_rr": 1.0,
+      "gpu_gcm_rd_gbs": 841.86,
+      "gpu_gcm_wr_gbs": 0.0,
+      "cpu_ccm0_rd_gbs": 0.97,
+      "cpu_ccm0_wr_gbs": 0.15,
+      "cpu_ccm1_rd_gbs": 0.26,
+      "cpu_ccm1_wr_gbs": 0.02,
+      "gpu_metrics_sample": {
+        "average_gfxclk_mhz": 1890,
+        "average_fclk_mhz": 1886,
+        "average_uclk_mhz": 1000,
+        "average_socket_power_w": 59.657,
+        "average_gfx_power_w": 17.106,
+        "temperature_gfx_c": 52.62
+      }
+    },
+    {
+      "tag": "GPU_READ_128M_DRAM",
+      "kernel_gbs": 232.14,
+      "pass_a_rr": 1.0,
+      "dram_rd_gbs": 235.26,
+      "pre_mall_rd_gbs": 235.69,
+      "dram_wr_gbs": 0.39,
+      "mall_hit_pct": 0.18,
+      "pass_b_rr": 1.0,
+      "gpu_gcm_rd_gbs": 234.33,
+      "gpu_gcm_wr_gbs": 0.0,
+      "cpu_ccm0_rd_gbs": 0.85,
+      "cpu_ccm0_wr_gbs": 0.13,
+      "cpu_ccm1_rd_gbs": 0.22,
+      "cpu_ccm1_wr_gbs": 0.0,
+      "gpu_metrics_sample": {
+        "average_gfxclk_mhz": 2660,
+        "average_fclk_mhz": 1976,
+        "average_uclk_mhz": 1000,
+        "average_socket_power_w": 66.712,
+        "average_gfx_power_w": 21.421,
+        "temperature_gfx_c": 51.62
+      }
+    },
+    {
+      "tag": "GPU_WRITE_128M_DRAM",
+      "kernel_gbs": 205.24,
+      "pass_a_rr": 1.0,
+      "dram_rd_gbs": 1.1,
+      "pre_mall_rd_gbs": 1.68,
+      "dram_wr_gbs": 211.85,
+      "mall_hit_pct": 34.6,
+      "pass_b_rr": 1.0,
+      "gpu_gcm_rd_gbs": 0.06,
+      "gpu_gcm_wr_gbs": 205.69,
+      "cpu_ccm0_rd_gbs": 2.75,
+      "cpu_ccm0_wr_gbs": 0.6,
+      "cpu_ccm1_rd_gbs": 0.17,
+      "cpu_ccm1_wr_gbs": 0.02,
+      "gpu_metrics_sample": {
+        "average_gfxclk_mhz": 2803,
+        "average_fclk_mhz": 1995,
+        "average_uclk_mhz": 1000,
+        "average_socket_power_w": 70.295,
+        "average_gfx_power_w": 16.006,
+        "temperature_gfx_c": 53.12
+      }
     }
   ]
 }

@@ -285,22 +285,22 @@ def build_fig2() -> None:
         lines.append(f'  <rect x="{bx}" y="{ry:.1f}" width="{bar_w:.1f}" height="{bar_h:.1f}" rx="2" fill="{col}"/>')
         lines.append(f'  <text x="{bx + bar_w + 6:.1f}" y="{ry + bar_h / 2 + 4:.1f}" font-family="{FONT_MONO}" font-size="10" font-weight="600" fill="{col}">{val:.1f} ns</text>')
 
-    # Clean aligned academic summary box below Panel B (explicit columns, zero space-collapse)
-    nx, ny, nw, nh = 588, 290, 426, 118
+    # Clean aligned academic summary box below Panel B (updated with Paket B coalesced vs uncoalesced + verified 2 MiB THP!)
+    nx, ny, nw, nh = 588, 286, 426, 126
     lines.append(f'  <rect x="{nx}" y="{ny}" width="{nw}" height="{nh}" rx="4" fill="{BG_BOX}" stroke="{BORDER}" stroke-width="1"/>')
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 21}" font-family="{FONT_SANS}" font-size="10.8" font-weight="600" fill="{NAVY}">Full 40-CU Load Impact (hipMalloc 2 GiB GTT)</text>')
-    lines.append(f'  <line x1="{nx + 14}" y1="{ny + 29}" x2="{nx + nw - 14}" y2="{ny + 29}" stroke="{GRID}" stroke-width="1"/>')
-    # Row 1: aligned columns
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 48}" font-family="{FONT_MONO}" font-size="10.2" fill="{SLATE}">Contiguous stream</text>')
-    lines.append(f'  <text x="{nx + 206}" y="{ny + 48}" text-anchor="end" font-family="{FONT_MONO}" font-size="10.2" font-weight="600" fill="{TEAL}">232.4 GB/s</text>')
-    lines.append(f'  <text x="{nx + 218}" y="{ny + 48}" font-family="{FONT_MONO}" font-size="10" fill="{MUTED}">(UTCL2 99.8%, hidden)</text>')
-    # Row 2: aligned columns
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 68}" font-family="{FONT_MONO}" font-size="10.2" fill="{CRIMSON}">720 KiB scatter</text>')
-    lines.append(f'  <text x="{nx + 206}" y="{ny + 68}" text-anchor="end" font-family="{FONT_MONO}" font-size="10.2" font-weight="600" fill="{CRIMSON}">6.9 GB/s</text>')
-    lines.append(f'  <text x="{nx + 218}" y="{ny + 68}" font-family="{FONT_MONO}" font-size="10" fill="{CRIMSON}">(UTCL2 99.9%, 33.7x drop)</text>')
-    # Takeaway lines
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 90}" font-family="{FONT_SANS}" font-size="9.8" fill="{MUTED}">hipMalloc maps true 2 MiB GPU PTEs (UTCL2 hit at 2 GiB = 75.5 ns);</text>')
-    lines.append(f'  <text x="{nx + 14}" y="{ny + 105}" font-family="{FONT_SANS}" font-size="9.8" fill="{MUTED}">hipHostRegister falls back to finer PTEs (142 to 159 ns at 2 GiB).</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 20}" font-family="{FONT_SANS}" font-size="10.6" font-weight="600" fill="{NAVY}">Full 40-CU Load (2 GiB GTT): Stream vs. Scatter</text>')
+    lines.append(f'  <line x1="{nx + 14}" y1="{ny + 28}" x2="{nx + nw - 14}" y2="{ny + 28}" stroke="{GRID}" stroke-width="1"/>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 45}" font-family="{FONT_MONO}" font-size="9.7" fill="{SLATE}">Contiguous stream</text>')
+    lines.append(f'  <text x="{nx + 214}" y="{ny + 45}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.7" font-weight="600" fill="{TEAL}">233.4 GB/s</text>')
+    lines.append(f'  <text x="{nx + 224}" y="{ny + 45}" font-family="{FONT_MONO}" font-size="9.4" fill="{MUTED}">UTCL2: 1% (2M) vs 99% (4K)</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 63}" font-family="{FONT_MONO}" font-size="9.7" fill="{STEEL}">Coalesced 720K</text>')
+    lines.append(f'  <text x="{nx + 214}" y="{ny + 63}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.7" font-weight="600" fill="{STEEL}">70.1 vs 54.6</text>')
+    lines.append(f'  <text x="{nx + 224}" y="{ny + 63}" font-family="{FONT_MONO}" font-size="9.4" fill="{MUTED}">GB/s (UTCL2: 0-4% vs 94%)</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 81}" font-family="{FONT_MONO}" font-size="9.7" fill="{CRIMSON}">Uncoalesced 16B</text>')
+    lines.append(f'  <text x="{nx + 214}" y="{ny + 81}" text-anchor="end" font-family="{FONT_MONO}" font-size="9.7" font-weight="600" fill="{CRIMSON}">19.9 vs 13.3</text>')
+    lines.append(f'  <text x="{nx + 224}" y="{ny + 81}" font-family="{FONT_MONO}" font-size="9.4" fill="{CRIMSON}">GB/s (sector amp + TLB)</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 101}" font-family="{FONT_SANS}" font-size="9.5" fill="{MUTED}">Aligned 2 MiB THP + hipHostRegister cuts UTCL2 24.7x (99% to 4%) &amp;</text>')
+    lines.append(f'  <text x="{nx + 14}" y="{ny + 115}" font-family="{FONT_SANS}" font-size="9.5" fill="{MUTED}">IOMMU misses 33x, but hipMalloc still uniquely wins 2 GiB chase (83 ns).</text>')
 
     (ASSETS / "fig2_gpu_tlb_architecture.svg").write_text(svg_close(lines))
 
@@ -498,7 +498,7 @@ def build_fig4() -> None:
         ("TA", "[2]", "12/15", "Addr & TC stall"),
         ("TD", "[2]", "6/10", "TC RAM data stall"),
     ], [
-        "SQ_WAIT_*: 1-cyc (ALUStalled 4x bug)",
+        "SQ_WAIT_*: 1-cyc (ALUStalled 4/B bug)",
         "WMMA raw PMCs: 0 (use --att)",
     ])
 
@@ -581,13 +581,13 @@ def build_fig5() -> None:
         "Left: Single Zen 5 AVX-512 core vs. Radeon 8060S sync/async kernel latency + 423 ns coherent handoff. Right: NemoChonk-95B (54 GB GGUF) dispatch gaps & stalls.",
     )
 
-    # --- Panel A (Left): Log-Log Crossover Chart (1 KiB .. 4 MiB vs. 0.002 .. 55 us) ---
+    # --- Panel A (Left): Log-Log Crossover Chart (1 KiB .. 4 MiB vs. 0.002 .. 150 us) ---
     px, py, pw, ph = 68, 94, 434, 286
-    lines.append(f'  <text x="24" y="{py - 14}" font-family="{FONT_SANS}" font-size="12" font-weight="600" fill="{SLATE}">A. Zen 5 AVX-512 (1T) vs. Radeon 8060S Launch Latency</text>')
+    lines.append(f'  <text x="24" y="{py - 14}" font-family="{FONT_SANS}" font-size="12" font-weight="600" fill="{SLATE}">A. Zen 5 AVX-512 (Warm &amp; Cold) vs. Radeon 8060S Full Reduction</text>')
 
-    log_y_min, log_y_max = math.log10(0.002), math.log10(55.0)
+    log_y_min, log_y_max = math.log10(0.0025), math.log10(160.0)
     def y_us(us: float) -> float:
-        lv = math.log10(max(us, 0.002))
+        lv = math.log10(max(us, 0.0025))
         return py + ph - ((lv - log_y_min) / (log_y_max - log_y_min)) * ph
 
     sizes = [r["bytes"] for r in cross]
@@ -595,7 +595,7 @@ def build_fig5() -> None:
     def x_sz(b: int) -> float:
         return px + ((math.log2(b) - log_x_min) / (log_x_max - log_x_min)) * pw
 
-    for tick, lbl in [(0.01, "0.01"), (0.1, "0.1"), (1.0, "1"), (10.0, "10")]:
+    for tick, lbl in [(0.01, "0.01"), (0.1, "0.1"), (1.0, "1"), (10.0, "10"), (100.0, "100")]:
         ty = y_us(tick)
         lines.append(f'  <line x1="{px}" y1="{ty:.1f}" x2="{px + pw}" y2="{ty:.1f}" stroke="{GRID}" stroke-width="1"/>')
         lines.append(f'  <text x="{px - 8}" y="{ty + 4:.1f}" text-anchor="end" font-family="{FONT_MONO}" font-size="10" fill="{MUTED}">{lbl}</text>')
@@ -606,39 +606,47 @@ def build_fig5() -> None:
         tx = x_sz(b)
         lines.append(f'  <line x1="{tx:.1f}" y1="{py}" x2="{tx:.1f}" y2="{py + ph}" stroke="{GRID}" stroke-width="1"/>')
         lines.append(f'  <text x="{tx:.1f}" y="{py + ph + 16}" text-anchor="middle" font-family="{FONT_MONO}" font-size="9.5" fill="{SLATE}">{sz_labels[b]}</text>')
-    lines.append(f'  <text x="{px + pw / 2:.1f}" y="{py + ph + 33}" text-anchor="middle" font-family="{FONT_SANS}" font-size="10.5" fill="{SLATE}">Tensor Size (RMSNorm + Dot Reduction, log2 scale)</text>')
+    lines.append(f'  <text x="{px + pw / 2:.1f}" y="{py + ph + 33}" text-anchor="middle" font-family="{FONT_SANS}" font-size="10.5" fill="{SLATE}">Tensor Size (Full Scalar RMSNorm + Dot, log2 scale)</text>')
 
     # Reference lines first (under data & haloed labels)
     x_256k = x_sz(262144)
     x_1m = x_sz(1048576)
     y_coh = y_us(0.4232)
-    lines.append(f'  <line x1="{x_256k:.1f}" y1="{py}" x2="{x_256k:.1f}" y2="{py + ph}" stroke="{TEAL}" stroke-width="1" stroke-dasharray="2,3"/>')
-    lines.append(f'  <line x1="{x_1m:.1f}" y1="{py + 22}" x2="{x_1m:.1f}" y2="{py + ph}" stroke="{CRIMSON}" stroke-width="1" stroke-dasharray="2,3"/>')
-    lines.append(f'  <line x1="{px}" y1="{y_coh:.1f}" x2="{px + pw}" y2="{y_coh:.1f}" stroke="{OCHRE}" stroke-width="1.3" stroke-dasharray="4,3"/>')
+    lines.append(f'  <line x1="{x_256k:.1f}" y1="{py}" x2="{x_256k:.1f}" y2="{py + ph}" stroke="{OCHRE}" stroke-width="1" stroke-dasharray="2,3"/>')
+    lines.append(f'  <line x1="{x_1m:.1f}" y1="{py + 22}" x2="{x_1m:.1f}" y2="{py + ph}" stroke="{TEAL}" stroke-width="1" stroke-dasharray="2,3"/>')
+    lines.append(f'  <line x1="{px}" y1="{y_coh:.1f}" x2="{px + pw}" y2="{y_coh:.1f}" stroke="{NAVY}" stroke-width="1.2" stroke-dasharray="4,3" opacity="0.75"/>')
 
-    # Plot 3 series
+    # Plot 4 series (GPU Sync, GPU Async, CPU Cold DRAM, CPU Warm Cache)
     a_series = [
-        ("gpu_sync_us", "GPU Sync", CRIMSON),
-        ("gpu_async_us", "GPU Async", STEEL),
-        ("cpu_avx512_1t_us", "Zen 5 AVX-512 (1T)", TEAL),
+        ("gpu_sync_us", "GPU Sync", CRIMSON, False),
+        ("gpu_async_us", "GPU Async", STEEL, False),
+        ("cpu_cold_1t_us", "CPU Cold DRAM", OCHRE, True),
+        ("cpu_avx512_1t_us", "CPU Warm 1T", TEAL, False),
     ]
-    for key, lbl, col in a_series:
+    for key, lbl, col, dashed in a_series:
         coords = " ".join(f"{x_sz(r['bytes']):.1f},{y_us(r[key]):.1f}" for r in cross)
-        lines.append(f'  <polyline fill="none" stroke="{col}" stroke-width="2.3" points="{coords}"/>')
+        dash_attr = ' stroke-dasharray="5,3"' if dashed else ""
+        lines.append(f'  <polyline fill="none" stroke="{col}" stroke-width="2.2"{dash_attr} points="{coords}"/>')
         for r in cross:
-            lines.append(f'  <circle cx="{x_sz(r["bytes"]):.1f}" cy="{y_us(r[key]):.1f}" r="3.4" fill="{col}"/>')
+            lines.append(f'  <circle cx="{x_sz(r["bytes"]):.1f}" cy="{y_us(r[key]):.1f}" r="3.2" fill="{col}"/>')
 
     # Haloed text callouts (zero line-through-letter collisions!)
-    pill_label(lines, x_256k - 6, py + 15, "CPU wins <=256K (async)", TEAL, anchor="end", font=FONT_SANS, size=9.5)
-    pill_label(lines, x_1m - 6, y_us(10.1) - 10, "<=1M (sync)", CRIMSON, anchor="end", font=FONT_SANS, size=9.5)
-    pill_label(lines, px + pw - 6, y_coh + 16, "UMA atomic: 0.423 us (19x vs sync)", OCHRE, anchor="end", font=FONT_MONO, size=9.3)
+    pill_label(lines, x_256k - 6, py + 15, "Cold CPU wins <=256K", OCHRE, anchor="end", font=FONT_SANS, size=9.3)
+    pill_label(lines, x_1m - 6, py + 31, "Warm CPU wins <=1M", TEAL, anchor="end", font=FONT_SANS, size=9.3)
+    pill_label(lines, px + pw - 6, y_coh + 16, "UMA atomic: 0.423 us (19x vs sync)", NAVY, anchor="end", font=FONT_MONO, size=9.1)
 
-    # Legend for Panel A
+    # Legend for Panel A (4 items neatly in one row)
     ly_a = py + ph + 50
-    leg_positions = [(px, "GPU Sync (hipDeviceSynchronize)", CRIMSON), (px + 206, "GPU Async", STEEL), (px + 298, "Zen 5 AVX-512 (1T)", TEAL)]
-    for lx_i, lbl, col in leg_positions:
-        lines.append(f'  <line x1="{lx_i}" y1="{ly_a + 4}" x2="{lx_i + 14}" y2="{ly_a + 4}" stroke="{col}" stroke-width="2.4"/>')
-        lines.append(f'  <text x="{lx_i + 19}" y="{ly_a + 8}" font-family="{FONT_SANS}" font-size="9.8" fill="{SLATE}">{esc(lbl)}</text>')
+    leg_positions = [
+        (px, "GPU Sync", CRIMSON, False),
+        (px + 92, "GPU Async", STEEL, False),
+        (px + 190, "CPU Cold 1T", OCHRE, True),
+        (px + 298, "CPU Warm 1T", TEAL, False),
+    ]
+    for lx_i, lbl, col, dashed in leg_positions:
+        dash_attr = ' stroke-dasharray="4,2"' if dashed else ""
+        lines.append(f'  <line x1="{lx_i}" y1="{ly_a + 4}" x2="{lx_i + 14}" y2="{ly_a + 4}" stroke="{col}" stroke-width="2.4"{dash_attr}/>')
+        lines.append(f'  <text x="{lx_i + 19}" y="{ly_a + 8}" font-family="{FONT_SANS}" font-size="9.6" fill="{SLATE}">{esc(lbl)}</text>')
 
     # --- Panel B (Top Right): NemoChonk-95B Inter-Kernel Dispatch Gap Overhead (% of active GPU time) ---
     bx, by, bw_max, bh1 = 646, 94, 356, 114
