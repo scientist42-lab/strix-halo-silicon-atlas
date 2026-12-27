@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 AUDIT_PATH = ROOT / "results" / "pmu_rocm102_audit.json"
 ROCM_YAML = Path("/opt/rocm/share/rocprofiler-sdk/config.yaml")
 OUT_JSON = ROOT / "results" / "pmu_255_catalog.json"
-OUT_MD = ROOT / "docs" / "ALL_255_COUNTERS.md"
+OUT_MD = ROOT / "docs" / "counter-catalog.md"
 
 BLOCK_ORDER = [
     "SQ", "SQG", "SPI", "TCP", "GL1C", "GL1A", "GL2C", "GCEA", "CPC", "CPF", "GRBM", "TA", "TD",
@@ -363,41 +363,41 @@ def main() -> None:
     OUT_JSON.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
 
     md: list[str] = [
-        "# Complete `gfx1151` Hardware Counter & Derived Metric Catalog (`ROCm 10.2`)",
+        "# Complete `gfx1151` counter and derived-metric catalog (ROCm 10.2)",
         "",
-        "Exhaustive searchable reference of all **255 raw GPU hardware counters** across all **13 blocks** plus all **24 non-trivial derived metrics** (from `155` derived formulas including `_sum`/`_max`/`_min`/`_avr` reductions) exposed by `rocprofv3 --list-avail` on AMD Radeon 8060S (`gfx1151`, ROCm `10.2`).",
+        "Searchable register of all 255 raw GPU hardware counters across all 13 blocks plus all 24 composite derived metrics (out of 155 derived expressions including `_sum`/`_max`/`_min`/`_avr` reductions) exposed by `rocprofv3 --list-avail` on AMD Radeon 8060S (`gfx1151`, ROCm 10.2).",
         "",
-        f"- **Base two-kernel sweep (`stream_64M` + `compute_lds`):** `{catalog['base_sweep_live']} / {catalog['total_raw_counters']}` live (`0` errors).",
-        f"- **Including targeted write/atomic/DP/transcendental excitation (`probe_uma_and_gaps.py`):** `{catalog['verified_live_with_targeted']} / {catalog['total_raw_counters']}` verified live.",
-        f"- **Remaining `{catalog['zero_count']}` zero counters classified by cause:** "
-        f"`{zero_breakdown.get('ZERO (SPI_CSN aqlprofile)', 0)}` `SPI_CSN` (`aqlprofile` missing `DEBUG_PIPE_SEL`), "
-        f"`{zero_breakdown.get('ZERO (graphics/RT/GDS)', 0)}` graphics/RT/sampler/removed-GDS, "
-        f"`{zero_breakdown.get('ZERO (Wave64/CWSR)', 0)}` Wave64/CWSR preemption, and "
-        f"`{zero_breakdown.get('ZERO (unexcited)', 0)}` unexcited compute features.",
-        f"- **Blank `description: ''` in ROCm 10.2 `config.yaml`:** `{catalog['yaml_blank_count']} / {catalog['total_raw_counters']}` counters (every blank entry below is either calibrated live on `gfx1151` or explicitly tagged as `Inferred (AMD naming)`).",
+        f"- Base two-kernel sweep (`stream_64M` + `compute_lds`): {catalog['base_sweep_live']} / {catalog['total_raw_counters']} live (0 errors).",
+        f"- Including targeted write, atomic, FP64, and transcendental excitation (`probes/probe_uma_and_gaps.py`): {catalog['verified_live_with_targeted']} / {catalog['total_raw_counters']} verified live.",
+        f"- Remaining {catalog['zero_count']} zero counters by cause: "
+        f"{zero_breakdown.get('ZERO (SPI_CSN aqlprofile)', 0)} `SPI_CSN` (`aqlprofile` missing `DEBUG_PIPE_SEL`), "
+        f"{zero_breakdown.get('ZERO (graphics/RT/GDS)', 0)} graphics/RT/sampler/removed-GDS, "
+        f"{zero_breakdown.get('ZERO (Wave64/CWSR)', 0)} Wave64/CWSR preemption, and "
+        f"{zero_breakdown.get('ZERO (unexcited)', 0)} unexcited compute counters.",
+        f"- Blank `description: ''` in ROCm 10.2 `config.yaml`: {catalog['yaml_blank_count']} / {catalog['total_raw_counters']} counters (each blank entry below is either calibrated live on `gfx1151`, root-caused, or explicitly tagged `Inferred (AMD naming)`).",
         "",
-        "## Block Overview",
+        "## Block overview",
         "",
-        "| Block | Pipeline Stage | Raw Counters | Max / Pass | Base Live | Verified Live | Blank YAML Desc |",
-        "|---|---|---:|---:|---:|---:|---:|",
+        "| Block | Pipeline stage | Raw counters | Max / pass | Base live | Verified live | Blank YAML desc |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for b in block_summaries:
         anchor = b["block"].lower()
         md.append(
-            f"| [`{b['block']}`](#{anchor}) | {b['stage']} | `{b['total']}` | `{b['slot_limit']}` "
-            f"| `{b['base_live']}` | `{b['verified_live']}` | `{b['yaml_blank']}` |"
+            f"| [`{b['block']}`](#{anchor}) | {b['stage']} | {b['total']} | {b['slot_limit']} "
+            f"| {b['base_live']} | {b['verified_live']} | {b['yaml_blank']} |"
         )
     md.extend([
         "",
-        "## Audit of Non-Trivial Derived Metrics (`ROCm 10.2` `config.yaml`)",
+        "## Audit of composite derived metrics (ROCm 10.2 `config.yaml`)",
         "",
-        "Out of `155` `gfx1151` derived expressions (`131` simple `_sum`/`_max`/`_min`/`_avr` reductions + `24` composite metrics), every key metric was live-tested individually on `gfx1151` (combining >4 `GL2C` or `accumulate` metrics in one pass triggers `rocprofv3` slot abort `rc=-6`):",
+        "Out of 155 `gfx1151` derived expressions (131 simple reductions plus 24 composite metrics), every key metric was tested individually on `gfx1151` (combining more than four `GL2C` or `accumulate` metrics in one pass triggers `rocprofv3` slot abort `rc=-6`):",
         "",
-        "| Derived Metric | Status on `gfx1151` | ROCm 10.2 Expression | Audit Finding |",
-        "|---|---|---|---|",
+        "| Derived metric | Status on `gfx1151` | ROCm 10.2 expression | Finding |",
+        "| --- | --- | --- | --- |",
     ])
     for d in derived_nontrivial:
-        md.append(f"| `{d['name']}` | **{d['status']}** | `{d['expression']}` | {d['audit_note']} |")
+        md.append(f"| `{d['name']}` | {d['status']} | `{d['expression']}` | {d['audit_note']} |")
     md.append("")
 
     for b in block_summaries:
@@ -406,20 +406,20 @@ def main() -> None:
         md.extend([
             f"## {blk}",
             "",
-            f"Stage: **{b['stage']}** | Hardware slots per pass: **`{b['slot_limit']}`** | "
-            f"Verified live: **`{b['verified_live']} / {b['total']}`**.",
+            f"Stage: {b['stage']}. Hardware slots per pass: {b['slot_limit']}. "
+            f"Verified live: {b['verified_live']} / {b['total']}.",
             "",
-            "| Counter | HW Event | Status | Provenance | Description / Calibrated Meaning |",
-            "|---|---:|---|---|---|",
+            "| Counter | Event | Status | Provenance | Description / calibrated meaning |",
+            "| --- | ---: | --- | --- | --- |",
         ])
         for r in blk_rows:
-            ev_s = f"`{r['event']}`" if r["event"] is not None else "n/a"
+            ev_s = str(r["event"]) if r["event"] is not None else "n/a"
             md.append(
                 f"| `{r['name']}` | {ev_s} | {r['status']} | {r['provenance']} | {r['description']} |"
             )
         md.append("")
 
-    md.append("*Generated deterministically by `scripts/generate_counter_catalog.py` from `results/pmu_rocm102_audit.json` and ROCm `10.2` `config.yaml`.*")
+    md.append("Generated deterministically by `scripts/generate_counter_catalog.py` from `results/pmu_rocm102_audit.json` and ROCm 10.2 `config.yaml`.")
     OUT_MD.write_text("\n".join(md) + "\n", encoding="utf-8")
     still_undoc = sum(1 for r in records if r["provenance"] == "Undocumented (blank YAML)")
     print(

@@ -1,167 +1,107 @@
-# AMD Strix Halo (`gfx1151`) Live-Silicon Microarchitecture & PMU Atlas
+# strix-halo-silicon-atlas · AMD Strix Halo (`gfx1151`) measurements and PMUs
 
-![Target](https://img.shields.io/badge/silicon-gfx1151%20%2B%20Zen%205-1e3a5f)
-![Stack](https://img.shields.io/badge/ROCm-10.2%20%7C%20Linux%207.3.9-0f766e)
-![Counters](https://img.shields.io/badge/GPU%20PMU-185%2F255%20live%20(13%20blocks)-2b6cb0)
-![License](https://img.shields.io/badge/license-MIT-334155)
+For the scope and verification status of every claim see the
+[status table](docs/status.md). It separates exact hardware counter and ISA
+checks from single-machine timings and open questions.
 
-Direct live-silicon characterization of **AMD Strix Halo** (Ryzen AI Max+ 395, 16 Zen 5 cores, Radeon 8060S `gfx1151` 20 WGP / 40 CU, 2 MiB GL2, 32 MiB MALL, 128 GiB LPDDR5X-8000 unified memory) paired with an exhaustive **ROCm 10.2 (`rocprofv3`) + Linux 7.3.9 Data Fabric (`amd_df`)** performance counter reference.
+How does data actually move across AMD Strix Halo's shared memory hierarchy,
+and which hardware counters measure it accurately? This repository contains
+standalone HIP, C++, and Python probes, archived JSON runs, and counter audits
+for the AMD Ryzen AI Max+ 395 (16 Zen 5 cores, Radeon 8060S `gfx1151` GPU with
+40 Compute Units, 2 MiB GPU L2, 32 MiB MALL, and 128 GiB LPDDR5X-8000 unified
+memory) on Linux 7.3.9 and ROCm 10.2.
 
-Every metric in this repository comes from standalone HIP, C++, and Python microbenchmarks in [`probes/`](probes/) backed by raw JSON datasets in [`results/`](results/).
+On a discrete GPU, L2 misses go straight to private VRAM. On Strix Halo, GPU L2
+misses cross the package Data Fabric into a **32 MiB MALL** (Memory-Attached
+Last-Level) cache shared with the Zen 5 CPU before reaching LPDDR5X. A normal
+cached read of a 16 MiB buffer runs at 986.8 GB/s with a 98.8% MALL hit rate;
+reading the exact same buffer with `__builtin_nontemporal_load` drops the
+hardware MALL hit rate to 0.5% and sends 215.7 GB/s to LPDDR5X. GPU cache
+counters (`GL2C_EA_RDREQ_DRAM`) sit upstream of MALL and cannot tell those two
+regimes apart; the Linux Data Fabric PMU (`amd_df`) can.
 
----
+[Read the background](docs/background.md) · [Browse findings](docs/findings.md) · [Choose an open question](docs/next.md) · [Contribute](CONTRIBUTING.md)
 
-## Hardware At-a-Glance (Measured on Live Silicon)
+## Run a first check
 
-| Subsystem | Verified Hardware Law (`gfx1151` + Zen 5) | Measured Result | Evidence |
-|---|---|---:|---|
-| **32 MiB MALL (`amd_df`)** | Direct R/W + MALL counters across 16 CS (`0x005:0x20/0x08`, `0x01F:0xFFF`) + `GCM`/`CCM` (8 PMCs, `rr=1.00`) | `98.8%` hit (`818` to `930 GB/s`) up to `32 MiB`; `68.7%` at `64 MiB` | [`df_mall_direct_counters.json`](results/df_mall_direct_counters.json) |
-| **MALL Bypass & Sharing** | `dlc` (not `slc`) bypasses MALL; cached writes dirty MALL; Zen 5 CPU shares the same 32 MiB MALL | `dlc`/NT retains `93` to `107%` (`697` to `770 GB/s`); cached write drops next read to `95.4 GB/s` | [`mall_bypass_and_gpu_tlb.json`](results/mall_bypass_and_gpu_tlb.json) |
-| **GPU TLB (`hipMalloc` & THP)** | `hipMalloc` gets true `2 MiB` GPU PTEs; aligned `2 MiB` THP + `hipHostRegister` cuts `UTCL2` `24.7x` (`99% -> 4%`) and IOMMU misses `33x` | `UTCL1 = 128` (`256 MiB`), `UTCL2 = 1024` (`2 GiB`, `83 ns` vs. `141` to `146 ns`); coalesced scatter `70.1` vs. `54.6 GB/s` | [`mall_bypass_and_gpu_tlb.json`](results/mall_bypass_and_gpu_tlb.json) |
-| **LDS (`32` banks x `4 B`)** | `ds_read_b64` beats `b128` and `b32`; stride padding (`+4/+8/+16 B`) restores `0.0%` conflict | `8.26 TB/s` (`b64`) > `7.47 TB/s` (`b128`) > `4.38 TB/s` (`b32`) | [`lds_and_wmma_roofline.json`](results/lds_and_wmma_roofline.json) |
-| **Compute Roofline (`2.90 GHz`)** | Sustained `2899 MHz` with zero 15 s STAPM droop (`131 W`, `75 C`); flat occupancy through `176 VGPRs` | `109.0 TOPS` IU4, `56.5 TF/s` BF16 (`95.1%`), `29.2 TOPS` SUDOT4, `22.8 TF/s` VOPD; `192 VGPRs` `-50.5%` | [`lds_and_wmma_roofline.json`](results/lds_and_wmma_roofline.json) |
-| **Small-Batch GEMM** | `WMMA-IU8` beats `SUDOT4` starting at `M = 8` (`N = K = 3072`) | `1.05x` at `M = 8`, `1.65x` at `M = 16`, `2.13x` at `M = 32` | [`lds_and_wmma_roofline.json`](results/lds_and_wmma_roofline.json) |
-| **Coherent UMA & AVX-512** | System-scope atomic ping-pong beats `hipDeviceSynchronize` by `19x`; Zen 5 1T beats GPU full reduction (both warm and cold DRAM) | `423.2 ns` one-way handoff; CPU wins `<= 256 KiB` cold DRAM / `<= 1 MiB` warm (async) | [`uma_coherence_and_special_pmus.json`](results/uma_coherence_and_special_pmus.json) |
-| **ROCm 10.2 GPU PMUs** | 13 blocks swept (`0` errors); `77` blank YAML counters resolved; `24` derived metrics live-tested (`ALUStalledByLDS` `4/B` bug, `LdsLatency` live) | `185 / 255` verified live (`182` base + `3` targeted); ATT/SQTT live; PC sampling unsupported | [`pmu_255_catalog.json`](results/pmu_255_catalog.json) |
-| **95B MoE LLM Forensics** | 13-block PMU + live ATT on `NemoChonk-95B` (`54 GB` GGUF, `llama.cpp`) | `tg16`: `9.3%` `<10 us` gaps; `MTP`: `20.1%` eager gaps; `pp512`: `2.00B` LDS conflicts; ATT: `99.4%` `vmcnt(2)` | [`nemochonk_95b_forensics.json`](results/nemochonk_95b_forensics.json) |
-
----
-
-## Five Kernel Engineering Laws for Strix Halo (`gfx1151`)
-
-1. **Protect the 32 MiB MALL with `dlc` and non-temporal stores:** Mark cold streaming weight reads with `__builtin_nontemporal_load` (`dlc` bit, not `slc`) and large temporary write-only buffers with `__builtin_nontemporal_store`. Doing so preserves `697` to `770 GB/s` hot-buffer throughput instead of evicting MALL (`208 GB/s`) or stalling the next read behind `32 MiB` of dirty writebacks (`95.4 GB/s`). Avoid large concurrent CPU memory streams during GPU decode because CPU and GPU share the same 32 MiB MALL.
-2. **Allocate multi-GB GPU buffers with `hipMalloc` (or 2 MiB-aligned THP for `hipHostRegister`) and coalesce writes:** `hipMalloc` obtains true `2 MiB` GPU PTEs (`2 GiB` `UTCL2` reach at `83.2 ns`, `1.0%` `UTCL2` busy). Aligning `mmap` to `2 MiB` with `MADV_HUGEPAGE` cuts `hipHostRegister` `UTCL2` busy `24.7x` (`98.8%` to `4.0%`), cuts IOMMU misses `33x`, and lifts coalesced `720 KiB` scatter `+26%` (`54.6` to `68.7 GB/s`; `70.1 GB/s` on `hipMalloc`), whereas uncoalesced `16 B/thread` scatter drops to `19.9 GB/s`.
-3. **Use `ds_read_b64` with `+8 B` stride padding for LDS-heavy kernels:** `ds_read_b64` reaches `8.26 TB/s` (beating `b128` at `7.47 TB/s`), and minimal stride padding (`+4 B` / `+8 B` / `+16 B`) drives bank conflicts to `0.0%`. On `NemoChonk-95B` `pp512`, unpadded `mul_mat_q<MXFP4>` and `<Q8_0>` tiles alone account for `99.8%` of `2.00 billion` LDS bank-conflict cycles.
-4. **Stay at or below `176` VGPRs on WMMA kernels and switch from `SUDOT4` at `M = 8`:** `BF16 WMMA` throughput stays flat (`55.1` to `56.5 TFLOPS`) through `176` VGPRs (`0 B` scratch) before spilling `228 B` at `192` VGPRs (`-50.5%`). For untiled INT8 GEMMs, keep `SUDOT4` at `M <= 4` and switch to `WMMA-IU8` from `M = 8` upward.
-5. **Keep small reductions on Zen 5 AVX-512 and use coherent atomics for tight handoffs:** Against a full GPU scalar reduction (`atomicAdd`), one Zen 5 AVX-512 core wins up to `256 KiB` even **cold from DRAM** (`6.45` vs. `19.66 us` async) and up to `1 MiB` warm (`4.72` vs. `20.07 us` async). When CPU and GPU must synchronize per step, coherent UMA atomics take `423 ns` one-way (`19x` faster than `hipDeviceSynchronize`).
-
----
-
-## Visual Atlas
-
-### 1. Direct 32 MiB MALL Cliff (`amd_df`) & Selective `dlc` Bypass
-
-Across the 16 Data Fabric Coherent Slaves, `event = 0x005 + k * 0x40` separates total CS 64-byte read beats (`umask = 0x20`) from LPDDR5X DRAM misses (`umask = 0x08`) with zero multiplexing (`rr = 1.00`). Sequential scans at `40` to `64 MiB` retain `68.7%` to `86.9%` hits (proving thrash-resistant replacement rather than LRU), while `dlc` and non-temporal loads/stores preserve `93%` to `107%` of a hot `16 MiB` working set.
-
-![Figure 1: Strix Halo 32 MiB MALL Direct Data Fabric Cliff and Selective Cache-Policy Retention](assets/fig1_memory_mall_hierarchy.svg)
-
-<details>
-<summary>Copyable recipe: Measure live 32 MiB MALL hit rate via Linux <code>amd_df</code></summary>
+From the repository root, with Git and Python 3.10+ (standard library only, no
+GPU required), run the offline integrity check:
 
 ```bash
-sudo sysctl -w kernel.perf_event_paranoid=-1
-sudo modprobe amd-uncore
-
-# Sample CS 0..15 in 8-PMC passes (zero multiplexing, rr=1.00 on DF 4.5):
-#   Pre-MALL Total CS 64B reads : amd_df/event=0x005+k*0x40,umask=0x20/
-#   Post-MALL LPDDR5X reads     : amd_df/event=0x005+k*0x40,umask=0x08/
-#   LPDDR5X DRAM 64B writes     : amd_df/event=0x01F+k*0x40,umask=0xFFF/
-#   Per-master GPU (GCM0..7)    : amd_df/event=0x41F+k*0x40,umask=0xFFE(R)/0xFFF(W)/
-#   Per-master CPU (CCD0/CCD1)  : amd_df/event=0x61E / 0x65E,umask=0xFFE(R)/0xFFF(W)/
-#   Hardware MALL Hit Rate      : 1 - sum(um=0x08) / sum(um=0x20)
-python3 probes/probe_df_mall_counters.py
+python3 -I tools/check_project.py
 ```
 
-</details>
+This checks relative file links across all tracked guides, rebuilds all nine
+published measurement tables in [docs/findings.md](docs/findings.md) verbatim
+from `results/*.json`, verifies the 255-counter catalog against the raw audit,
+runs positive and negative unit tests in `tests/`, and checks GFM tables, SVGs,
+and Python syntax. A successful exit confirms that the tables and figures match
+the archived runs; it does not reproduce timings on another machine.
 
-### 2. GPU TLB (`UTCL1` / `UTCL2`) Reach & 2 GiB GTT Allocators
+To re-run the live-silicon probes on a Strix Halo host (ROCm 10.2 and
+`amd-uncore`), follow [REPRODUCE.md](REPRODUCE.md).
 
-A randomized `2 MiB`-stride pointer chase touches at most `256 KiB` of data (100% GL2-resident) across a `4 GiB` virtual address span, isolating pure `UTCL1` (`128` entries = `256 MiB`, `35` to `49 ns`), `UTCL2` (`1024` entries = `2 GiB`, `71` to `87 ns`), and GPU page-table walk (`4 GiB`, `149.3 ns`) cliffs on `hipMalloc`.
+## What the evidence says
 
-![Figure 2: Radeon 8060S GPU TLB Reach and 2 GiB GTT Allocators](assets/fig2_gpu_tlb_architecture.svg)
+| Question | Current answer | Evidence |
+| --- | --- | --- |
+| Can Linux `amd_df` measure the 32 MiB MALL directly? | Yes. Across 16 Coherent Slaves (`0x005+k*0x40`, `rr = 1.00`), `um=0x20` counts total reads and `um=0x08` counts LPDDR5X misses (`98.8%` hit up to 32 MiB; `68.7%` at 64 MiB; `0.5%` on non-temporal). Eight PMCs/pass also capture DRAM writes (`0x01F:0xFFF`) and per-master GPU `GCM` / CPU `CCM` traffic. | [Findings §1](docs/findings.md#1-can-linux-data-fabric-counters-measure-the-32-mib-mall-directly) · [JSON](results/df_mall_direct_counters.json) |
+| Which cache bit keeps streaming traffic out of MALL? | `dlc`, not `slc`. `hipcc` emits `slc dlc` for `__builtin_nontemporal_load` and `glc slc dlc` for `_store`, retaining 93% to 107% of a hot 16 MiB buffer. Cached writes drop the next read to 95.4 GB/s; a 128 MiB CPU stream evicts GPU MALL to 211.4 GB/s. | [Findings §2](docs/findings.md#2-which-cache-modifier-keeps-streaming-traffic-out-of-mall) · [JSON](results/mall_bypass_and_gpu_tlb.json) |
+| How large are the GPU TLBs, and does 2 MiB THP help `hipHostRegister`? | On `hipMalloc`, `UTCL1` covers 256 MiB (128 entries, 35..49 ns) and `UTCL2` covers 2 GiB (1024 entries, 71..87 ns; 149.3 ns at 4 GiB). Verified 2048 MiB THP cuts `hipHostRegister` `UTCL2` busy 24.7x (98.8% to 4.0%), cuts IOMMU misses 33x, and lifts coalesced scatter +26%, while a 57.5 ns gap vs. `hipMalloc` remains at 2 GiB chase. | [Findings §3](docs/findings.md#3-how-large-are-utcl1-and-utcl2-and-how-do-gtt-allocators-differ) · [JSON](results/mall_bypass_and_gpu_tlb.json) |
+| What do LDS bank conflicts cost across `b32`, `b64`, and `b128`? | `ds_read_b64` peaks at 8.258 TB/s, ahead of `b128` (7.471) and `b32` (4.380). Minimal stride padding (`+4`, `+8`, `+16 B`) drives conflicts to 0.0%. Read-only 16 KiB/WG microkernel. | [Findings §4](docs/findings.md#4-what-do-lds-bank-conflicts-cost-across-b32-b64-and-b128) · [JSON](results/lds_and_wmma_roofline.json) |
+| Where are the WMMA peaks, VGPR cliff, and small-GEMM crossover? | At 2.90 GHz (zero 15 s STAPM droop at 131 W, 75 C on this board), WMMA hits 91.8% to 95.1% of peak (109.0 TOPS IU4, 56.5 TFLOPS BF16) and stays flat through 176 VGPRs before spilling 228 B (-50.5%) at 192 VGPRs. For untiled INT8 GEMM, `WMMA-IU8` beats `SUDOT4` at `M = 8..32` and loses at `M = 2, 4` and untiled `M >= 64`. | [Findings §5](docs/findings.md#5-what-are-the-compute-peaks-vgpr-cliff-and-untiled-small-gemm-crossover) · [JSON](results/lds_and_wmma_roofline.json) |
+| When is one Zen 5 core faster than a full GPU reduction? | Against a complete GPU `atomicAdd` reduction, one Zen 5 AVX-512 core wins up to 256 KiB even cold from DRAM (6.45 vs. 19.66 us async) and up to 1 MiB warm (4.72 vs. 20.07 us async). Coherent UMA atomic ping-pong takes 423.2 ns one-way. Fused GPU kernels shift the crossover down. | [Findings §6](docs/findings.md#6-when-is-one-zen-5-core-faster-than-a-full-gpu-reduction-and-what-does-coherent-uma-handoff-cost) · [JSON](results/uma_coherence_and_special_pmus.json) |
+| Which ROCm 10.2 GPU PMUs work, and which formulas mislead? | 185 / 255 raw counters across 13 blocks are verified live (70 zeros classified). Issue #2352 is fixed (`GL2C_EA_RDREQ_128B` 100.00% exact); `SQ_WAIT_*` uses 1-cycle units; `LdsLatency` is live (517.48 cyc via `accumulate`); `ALUStalledByLDS` has a `(4/B)` workgroup-batch bug; all 14 `SPI_*_CSN` counters read 0. | [Findings §7](docs/findings.md#7-which-rocm-102-gpu-counters-work-and-which-built-in-formulas-are-wrong) · [PMU reference](docs/pmu-reference.md) · [Catalog](docs/counter-catalog.md) |
+| Which host, SMU, and uncore PMUs work on Linux 7.3.9? | `amd_df`, `amd_l3`, `cpu` (5 of 6 GP PMCs with `nmi_watchdog=1`), `ibs_*`, `amd_iommu_0`, RAPL `power`, and zero-sudo `gpu_metrics_v3_0` (264 B) work live. `amd_umc_0..15` read 0 on this BIOS; XDNA 2 NPU lacks `/lib/firmware/amdnpu`. | [Findings §8](docs/findings.md#8-what-host-iommu-smu-and-npu-telemetry-is-available-on-linux-739) · [PMU reference](docs/pmu-reference.md) |
+| What bottlenecks appear on a 54 GB MoE LLM (`NemoChonk-95B`)? | On `llama.cpp` (ROCm 10.2): `tg16` spends 9.3% of active GPU time in `<10 us` dispatch gaps, `MTP` spends 20.1% in eager gaps, `pp512` logs 2.00 billion LDS bank-conflict cycles (99.8% in two kernels), and live ATT traces put 98.8% to 99.4% of `mmvq<Q8_0>` stalls on one `s_waitcnt vmcnt(2)`. | [Findings §9](docs/findings.md#9-what-does-the-telemetry-stack-find-on-a-54-gb-moe-llm-nemochonk-95b) · [JSON](results/nemochonk_95b_forensics.json) |
 
-### 3. Compute Roofline (`WMMA` / `SUDOT4` / `VOPD`), VGPR Cliff & LDS Bank Conflicts
+## Figures
 
-At sustained `2.90 GHz` (`131.1 W`, `75.0 C`, zero 15 s STAPM droop), `WMMA` reaches `91.8%` to `95.1%` of silicon peak (`109.0 TOPS` IU4, `56.5 TFLOPS` BF16) with a flat register plateau through `176 VGPRs`. On the `32`-bank LDS, `ds_read_b64` peaks at `8.26 TB/s` and `+8 B` padding removes bank conflicts completely.
+All five figures are generated deterministically from `results/*.json` by
+[`scripts/generate_figures.py`](scripts/generate_figures.py).
 
-![Figure 3: Compute Roofline, VGPR Spill Cliff, and LDS Bank-Conflict Cost Model](assets/fig3_compute_lds_roofline.svg)
+**Figure 1.** Direct 32 MiB MALL hit/miss bandwidth via `amd_df` and 16 MiB
+hot-buffer retention across 15 cache-modifier and CPU interferer arms.
 
-### 4. Full-Stack Telemetry Blueprint (`ROCm 10.2` 13 GPU Blocks + `amd_df` + Zen 5 Host)
+![Figure 1: Direct 32 MiB MALL cliff and selective cache-policy retention](assets/fig1_memory_mall_hierarchy.svg)
 
-All `255` raw GPU counters across `13` blocks were swept with `0` errors (`182 / 255` live on base workloads, `185 / 255` with targeted write/atomic/DP/transcendental kernels), exact per-block PMC slot limits were mapped, `77` undocumented `config.yaml` counters were decoded, `SQ_WAIT_*` units were corrected from 4-cycle to 1-cycle, and ROCm Issue `#2352` was verified fixed (`100.00%` exact `GL2C_EA_RDREQ_128B`).
+**Figure 2.** Single-thread `hipMalloc` TLB latency steps (`UTCL1`, `UTCL2`,
+page walk) and 2 GiB GTT allocator comparison with verified 2 MiB THP.
 
-![Figure 4: Strix Halo Full-Stack Telemetry Architecture](assets/fig4_rocm102_pmu_map.svg)
+![Figure 2: Radeon 8060S GPU TLB reach and 2 GiB GTT allocators](assets/fig2_gpu_tlb_architecture.svg)
 
-<details>
-<summary>Copyable recipe: Safe <code>rocprofv3</code> PMU and ATT (SQTT) commands on <code>gfx1151</code></summary>
+**Figure 3.** Compute peaks at 2.90 GHz, the 176-to-192 VGPR spill cliff, and
+LDS bank-conflict scaling across `ds_read_b32`, `b64`, and `b128`.
 
-```bash
-export HSA_ENABLE_COREDUMP=0
+![Figure 3: Compute roofline, VGPR spill cliff, and LDS bank-conflict model](assets/fig3_compute_lds_roofline.svg)
 
-# 1. Exact kernel timings, VGPR/LDS/Scratch, and inter-kernel dispatch gaps (zero perturbation):
-rocprofv3 --kernel-trace --hip-graph-trace --output-format csv json -- <cmd>
+**Figure 4.** ROCm 10.2 GPU PMU blocks (slot limits, liveness, derived-metric
+caveats), Linux `amd_df` 8-PMC R/W and `GCM`/`CCM` map, and host/SMU telemetry.
 
-# 2. Heavy multi-block PMC pass (disable HIP graphs to prevent KFD rc=-6 hang on gfx1151):
-GGML_CUDA_DISABLE_GRAPHS=1 rocprofv3 --pmc GRBM_COUNT GRBM_GUI_ACTIVE GRBM_UTCL2_BUSY \
-  GL2C_HIT GL2C_MISS GL2C_EA_RDREQ_128B GCEA_SARB_BUSY GCEA_SARB_STALLED \
-  SQ_WAVE_CYCLES SQ_WAIT_ANY SQ_WAIT_CNT_VMVS SQC_LDS_BANK_CONFLICT -- <cmd>
+![Figure 4: Full-stack Strix Halo telemetry architecture](assets/fig4_rocm102_pmu_map.svg)
 
-# 3. Live per-instruction stall profiling via ATT/SQTT (replacement for unsupported PC sampling):
-rocprofv3 --att --att-target-cu 0 --kernel-include-regex "mul_mat_vec_q" \
-  --kernel-iteration-range "[2-2]" -- <cmd>
-```
+**Figure 5.** Warm and cold-DRAM Zen 5 AVX-512 vs. GPU scalar reduction
+crossover alongside `NemoChonk-95B` dispatch gaps, LDS conflicts, and ATT
+instruction stalls.
 
-</details>
+![Figure 5: UMA / Zen 5 AVX-512 crossover and 95B MoE LLM telemetry](assets/fig5_uma_and_llm_forensics.svg)
 
-### 5. Fine-Grain UMA / Zen 5 AVX-512 Crossover & `NemoChonk-95B` Forensics
+## Find a starting point
 
-Coherent CPU-GPU atomics complete a round trip in `846.3 ns` (`423.2 ns` one-way), while single-core Zen 5 AVX-512 beats full GPU scalar reduction up to `256 KiB` cold from DRAM and up to `1 MiB` warm (async). Applying the full telemetry stack to `NemoChonk-95B` (`54 GB` GGUF) isolates `9.3%` `<10 us` AQL gaps in `tg16`, `20.1%` eager gaps in `MTP`, `2.00B` LDS bank-conflict cycles in `pp512`, and `98.8%` to `99.4%` ATT stall concentration on single `s_waitcnt vmcnt(2)` instructions.
+| Goal | Start here |
+| --- | --- |
+| Learn the memory path, cache bits, and terms from scratch | Read [docs/background.md](docs/background.md). |
+| Check the numbers, controls, and limits for every experiment | Read [docs/findings.md](docs/findings.md) and run `python3 -I tools/check_measurements.py`. |
+| Check which claims are established versus single-machine observations | Read [docs/status.md](docs/status.md). |
+| Look up a ROCm 10.2 counter, slot limit, or derived-metric bug | Read [docs/pmu-reference.md](docs/pmu-reference.md) and [docs/counter-catalog.md](docs/counter-catalog.md). |
+| Measure MALL or per-master bandwidth on your own Strix Halo | Run `python3 probes/probe_df_mall_counters.py` following [REPRODUCE.md](REPRODUCE.md). |
+| Pick an open question or replicate on a second board | Read [docs/next.md](docs/next.md) and [CONTRIBUTING.md](CONTRIBUTING.md). |
+| Trace upstream ROCm bug reports and PR drafts | Read [docs/upstream-issues.md](docs/upstream-issues.md) and [docs/references.md](docs/references.md). |
 
-![Figure 5: Fine-Grain UMA / Zen 5 AVX-512 Crossover and 95B MoE LLM Hardware Forensics](assets/fig5_uma_and_llm_forensics.svg)
+## Provenance and license
 
----
-
-## Repository Map
-
-| Path | Contents |
-|---|---|
-| [`docs/SILICON_ATLAS.md`](docs/SILICON_ATLAS.md) | Logical microarchitecture reference (MALL, TLB, LDS, WMMA, UMA, 95B MoE LLM case study) |
-| [`docs/PMU_REFERENCE_ROCM102.md`](docs/PMU_REFERENCE_ROCM102.md) | All 13 GPU blocks, slot limits, 77 decoded counters, `amd_df` MALL pair, ATT vs. PC sampling |
-| [`docs/ALL_255_COUNTERS.md`](docs/ALL_255_COUNTERS.md) | Complete catalog of all 255 raw `gfx1151` counters (with zero taxonomy) + 24 audited derived metrics |
-| [`docs/UPSTREAM_ISSUES_DRAFT.md`](docs/UPSTREAM_ISSUES_DRAFT.md) | Ready-to-file upstream PR and bug report drafts for `ROCm/rocm-systems` and community wikis |
-| [`REPRODUCE.md`](REPRODUCE.md) | Prerequisites and single-command execution guide for all probes and artifact regeneration |
-| [`probes/`](probes/) | Five standalone HIP/C++/Python microbenchmark suites (`probe_*.py`) |
-| [`results/`](results/) | Seven sanitized raw JSON datasets backing every table, catalog, and figure |
-| [`scripts/`](scripts/) | Deterministic figure (`generate_figures.py`), catalog (`generate_counter_catalog.py`), and CI (`verify_repo.py`) scripts |
-
----
-
-## Quick Reproduction
-
-```bash
-export HSA_ENABLE_COREDUMP=0
-sudo sysctl -w kernel.perf_event_paranoid=-1
-sudo modprobe amd-uncore
-
-python3 probes/probe_df_mall_counters.py
-python3 probes/probe_mall_and_tlb.py
-python3 probes/probe_lds_and_wmma.py
-python3 probes/probe_uma_and_gaps.py
-python3 probes/probe_pmu_rocm102.py
-
-python3 scripts/generate_figures.py
-python3 scripts/generate_counter_catalog.py
-python3 scripts/verify_repo.py
-```
-
----
-
-## Scope, Boundaries, and Provenance
-
-- **Measured hardware:** Single retail Strix Halo workstation (AMD Ryzen AI Max+ 395, BIOS `1.07`, 128 GiB LPDDR5X-8000, Linux `7.3.9-1-MANJARO`, ROCm `10.2`, `power_dpm_force_performance_level=auto`). Board-specific PPT limits and BIOS AGESA versions may shift sustained clocks or `amd_umc` gating.
-- **Not yet measured:** Controlled `DPM=high` vs. `DPM=auto` end-to-end LLM `AB/BA` power-vs-throughput delta, and XDNA 2 NPU bandwidth/latency (PCI device `c7:00.1` is unbound on stock Manjaro due to missing `/lib/firmware/amdnpu`).
-- **Methodological notes:** Audit resolutions (2 MiB-aligned THP verification, coalesced vs. uncoalesced TLB separation, warm + cold CPU barrier & full GPU reduction) and remaining scope boundaries (`E4b` untiled GEMM, `DPM=auto` clock scaling) are documented in [`docs/SILICON_ATLAS.md`](docs/SILICON_ATLAS.md#7-methodological-notes-and-audit-resolutions).
-- **Disclosure:** Microbenchmark harnesses, parsing scripts, vector figures, and documentation were authored with AI coding-agent assistance; every hardware claim was executed directly on physical silicon and checked against raw JSON outputs in `results/`.
-
----
-
-## Citation
-
-```bibtex
-@misc{strix_halo_silicon_atlas_2026,
-  title  = {AMD Strix Halo (gfx1151) Live-Silicon Microarchitecture and ROCm 10.2 PMU Atlas},
-  author = {scientist42-lab},
-  year   = {2026},
-  url    = {https://github.com/scientist42-lab/strix-halo-silicon-atlas}
-}
-```
+Measurements were collected on a single retail Strix Halo workstation (BIOS
+1.07, Linux `7.3.9-1-MANJARO`, ROCm 10.2). Harnesses, scripts, figures, and
+prose were written with AI coding-agent assistance; every hardware claim was
+executed on physical silicon and checked against archived outputs in
+[`results/`](results/). Released under the [MIT License](LICENSE).

@@ -1,7 +1,7 @@
 {
   "host_pmus": {
     "uname": "7.3.9-1-MANJARO",
-    "cmdline": "BOOT_IMAGE=/@/boot/vmlinuz-7.3-x86_64 root=UUID=3f326c96-89af-4380-ae72-a326271f52b8 rw rootflags=subvol=@ quiet iommu=pt ttm.pages_limit=32505856 amdgpu.lockup_timeout=10000,60000,10000,10000 amdgpu.gpu_recovery=1 splash apparmor=1 security=apparmor udev.log_priority=3 thunderbolt.host_reset=false thunderbolt.clx=0 pcie_aspm.policy=performance pcie_port_pm=off pci=realloc",
+    "cmdline": "BOOT_IMAGE=/@/boot/vmlinuz-7.3-x86_64 root=UUID=<redacted> rw rootflags=subvol=@ quiet iommu=pt ttm.pages_limit=32505856 amdgpu.lockup_timeout=10000,60000,10000,10000 amdgpu.gpu_recovery=1 splash apparmor=1 security=apparmor udev.log_priority=3 thunderbolt.host_reset=false thunderbolt.clx=0 pcie_aspm.policy=performance pcie_port_pm=off pci=realloc",
     "perf_event_paranoid": -1,
     "nmi_watchdog": 1,
     "event_source_devices": {

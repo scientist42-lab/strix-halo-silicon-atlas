@@ -1,49 +1,86 @@
-# Reproducing the Strix Halo Silicon Atlas
+# Reproducing the measurements
 
-All probes compile standalone with `hipcc` (`--offload-arch=gfx1151`) and `g++` (`-O3 -march=native`), write JSON results to `results/`, and require zero modifications to system libraries.
+## 1. Offline verification (no GPU required)
 
-## Prerequisites
-
-- **Hardware:** AMD Ryzen AI Max+ 395 / Radeon 8060S (`gfx1151`, RDNA 3.5, 128 GiB LPDDR5X-8000 UMA).
-- **OS & Kernel:** Linux `6.14+` / `7.3.x` with `iommu=pt amdgpu.gttsize=126976 ttm.pages_limit=32505856 amdgpu.cwsr_enable=0`.
-- **ROCm:** ROCm `10.2` (`/opt/rocm/bin/hipcc`, `/opt/rocm/bin/rocprofv3`, `librocprof-trace-decoder.so`).
-- **Non-root Host/DF PMUs:**
-  ```bash
-  sudo sysctl -w kernel.perf_event_paranoid=-1
-  sudo modprobe amd-uncore
-  ```
-- **Recommended safety flag:** `export HSA_ENABLE_COREDUMP=0`.
-
-## Running the Standalone Probes
-
-Run each probe from the repository root while the GPU is idle (`gpu_busy_percent <= 2%`):
+From the repository root with Git and Python 3.10+ (standard library only):
 
 ```bash
-# 1. All 13 ROCm 10.2 GPU PMU blocks (slot limits, 255-counter liveness, 8-tier memory calibration, ATT check)
-python3 probes/probe_pmu_rocm102.py
-
-# 2. Selective 32 MiB MALL bypass (dlc/slc/glc/NT/CPU sharing) and GPU TLB (UTCL1/UTCL2 & 4 allocators)
-python3 probes/probe_mall_and_tlb.py
-
-# 3. LDS bank-conflict cost model (b32/b64/b128) and WMMA/SUDOT4/VOPD roofline + 15 s STAPM soak
-python3 probes/probe_lds_and_wmma.py
-
-# 4. Fine-grain coherent CPU-GPU atomic ping-pong, Zen 5 AVX-512 crossover, and special PMU counters
-python3 probes/probe_uma_and_gaps.py
-
-# 5. Direct hardware 32 MiB MALL hit/miss proof via amd_df (requires `sudo modprobe amd-uncore`)
-python3 probes/probe_df_mall_counters.py
+python3 -I tools/check_project.py
 ```
 
-## Regenerating Figures, Counter Catalog, and Running Integrity Checks
+This verifies relative file links across all tracked guides, rebuilds the nine
+published tables in [docs/findings.md](docs/findings.md) verbatim from
+`results/*.json`, cross-checks the 255-counter catalog against the raw audit,
+runs the positive and negative unit tests in `tests/`, and checks GFM tables,
+SVG integrity, and Python syntax.
+
+## 2. Live-silicon prerequisites
+
+All probes in `probes/` compile standalone with `hipcc`
+(`--offload-arch=gfx1151`) and `g++` (`-O3 -march=native`), write JSON files to
+`results/`, and require no changes to system libraries.
+
+- **Hardware:** AMD Ryzen AI Max+ 395 / Radeon 8060S (`gfx1151`, 128 GiB
+  LPDDR5X-8000 unified memory).
+- **Linux kernel:** 6.14+ / 7.3.x. The archived runs used `7.3.9-1-MANJARO`
+  with `iommu=pt ttm.pages_limit=32505856` (2 GiB VRAM carveout + 123.5 GiB
+  GTT) and `power_dpm_force_performance_level=auto`.
+- **ROCm:** ROCm 10.2 (`/opt/rocm/bin/hipcc`, `/opt/rocm/bin/rocprofv3`,
+  `librocprof-trace-decoder.so.0.2.2`).
+- **System PMU access:**
 
 ```bash
-# Regenerate all 5 journal SVGs directly from results/*.json
+export HSA_ENABLE_COREDUMP=0
+sudo sysctl -w kernel.perf_event_paranoid=-1
+sudo modprobe amd-uncore
+```
+
+## 3. Run the standalone probes
+
+Run from the repository root while the GPU is idle (`gpu_busy_percent <= 2%`):
+
+```bash
+# 1. Direct 32 MiB MALL hit/miss sweep and 8-PMC R/W + GCM/CCM check (amd_df)
+python3 probes/probe_df_mall_counters.py
+
+# 2. Selective MALL bypass (dlc/slc/glc/NT/CPU), compiled ISA, GPU TLB, and 4 GTT allocators
+python3 probes/probe_mall_and_tlb.py
+
+# 3. LDS bank-conflict cost model (b32/b64/b128), WMMA/SUDOT4/VOPD peaks, VGPR cliff, 15 s soak
+python3 probes/probe_lds_and_wmma.py
+
+# 4. Coherent UMA ping-pong, warm/cold Zen 5 AVX-512 vs. GPU crossover, special PMU counters
+python3 probes/probe_uma_and_gaps.py
+
+# 5. All 13 ROCm 10.2 GPU PMU blocks (slot limits, 255-counter sweep, 8 tiers, ATT, gpu_metrics_v3_0)
+python3 probes/probe_pmu_rocm102.py
+```
+
+## 4. Optional LLM profiling (`NemoChonk-95B` / `llama-bench`)
+
+Requires a local `llama.cpp` ROCm build and GGUF weights (not included in this
+repository):
+
+```bash
+export HSA_ENABLE_COREDUMP=0
+
+# Unperturbed kernel durations, dispatch gaps, VGPR/LDS/scratch, and HIP Graph launches
+rocprofv3 --kernel-trace --hip-graph-trace --output-format csv json -- <llama-bench cmd>
+
+# Heavy multi-block PMC pass (disable HIP Graphs to avoid KFD rc=-6 hang on gfx1151)
+GGML_CUDA_DISABLE_GRAPHS=1 rocprofv3 --pmc GRBM_COUNT GRBM_GUI_ACTIVE GRBM_UTCL2_BUSY \
+  GL2C_HIT GL2C_MISS GL2C_EA_RDREQ_128B GCEA_SARB_BUSY GCEA_SARB_STALLED \
+  SQ_WAVE_CYCLES SQ_WAIT_ANY SQ_WAIT_CNT_VMVS SQC_LDS_BANK_CONFLICT -- <llama-bench cmd>
+
+# Per-instruction stall trace via ATT/SQTT
+rocprofv3 --att --att-target-cu 0 --kernel-include-regex "mul_mat_vec_q" \
+  --kernel-iteration-range "[2-2]" -- <llama-bench cmd>
+```
+
+## 5. Regenerate figures and counter catalog
+
+```bash
 python3 scripts/generate_figures.py
-
-# Regenerate the 255-counter catalog (docs/ALL_255_COUNTERS.md + results/pmu_255_catalog.json)
 python3 scripts/generate_counter_catalog.py
-
-# Verify GFM tables, prose hygiene, SVG integrity, and JSON consistency
-python3 scripts/verify_repo.py
+python3 -I tools/check_project.py
 ```

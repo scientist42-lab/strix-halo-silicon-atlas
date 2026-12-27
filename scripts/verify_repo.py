@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repository integrity, GFM table, prose hygiene, and artifact verifier for strix-halo-silicon-atlas."""
+"""Repository integrity, GFM table, prose hygiene, SVG, JSON, and Python syntax verifier."""
 from __future__ import annotations
 
 import ast
@@ -96,7 +96,6 @@ def check_json_artifacts() -> list[str]:
         if HOME_PATH_RE.search(txt):
             errs.append(f"{jp.relative_to(ROOT)}: contains local /home/<user>/ path")
 
-    # Cross-check 255-counter catalog against raw audit JSON
     audit_p = res_dir / "pmu_rocm102_audit.json"
     cat_p = res_dir / "pmu_255_catalog.json"
     if audit_p.exists() and cat_p.exists():
@@ -137,7 +136,12 @@ def check_svgs() -> list[str]:
 
 def check_python_scripts() -> list[str]:
     errs: list[str] = []
-    py_files = sorted(list((ROOT / "probes").glob("*.py")) + list((ROOT / "scripts").glob("*.py")))
+    py_dirs = ("probes", "scripts", "tools", "tests")
+    py_files: list[Path] = []
+    for d in py_dirs:
+        p = ROOT / d
+        if p.exists():
+            py_files.extend(sorted(p.glob("*.py")))
     for py in py_files:
         txt = py.read_text(encoding="utf-8")
         try:
@@ -171,8 +175,8 @@ def main() -> int:
         return 1
     n_json = len(list((ROOT / "results").glob("*.json")))
     n_svg = len(list((ROOT / "assets").glob("*.svg")))
-    n_py = len(list((ROOT / "probes").glob("*.py"))) + len(list((ROOT / "scripts").glob("*.py")))
-    print(f"VERIFY OK: {len(md_files)} markdown docs, {n_json} JSON artifacts, {n_svg} SVGs, and {n_py} Python scripts passed all checks.")
+    n_py = sum(len(list((ROOT / d).glob("*.py"))) for d in ("probes", "scripts", "tools", "tests") if (ROOT / d).exists())
+    print(f"VERIFY OK: {len(md_files)} markdown docs, {n_json} JSON artifacts, {n_svg} SVGs, and {n_py} Python files passed all checks.")
     return 0
 
 
