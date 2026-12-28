@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Hardware Q&A & Replication Discussions
+    url: https://github.com/scientist42-lab/strix-halo-silicon-atlas/discussions
+    about: Discuss Strix Halo (gfx1151) probes, BIOS/AGESA behavior, XDNA 2 NPU, or ROCm counters.

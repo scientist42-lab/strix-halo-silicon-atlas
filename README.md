@@ -112,6 +112,7 @@ AB/BA `DPM=high` vs. `DPM=auto` sweep.
 | Check which claims are established versus single-machine observations | Read [docs/status.md](docs/status.md). |
 | Look up a ROCm 10.2 counter, slot limit, or derived-metric bug | Read [docs/pmu-reference.md](docs/pmu-reference.md) and [docs/counter-catalog.md](docs/counter-catalog.md). |
 | Measure MALL or per-master bandwidth on your own Strix Halo | Run `python3 probes/probe_df_mall_counters.py` following [REPRODUCE.md](REPRODUCE.md). |
+| Submit measurements from a second Strix Halo board | Open a [Second-Board Replication](https://github.com/scientist42-lab/strix-halo-silicon-atlas/issues/new?template=second-board-replication.yml) issue or post in [Discussions](https://github.com/scientist42-lab/strix-halo-silicon-atlas/discussions). |
 | Pick an open question or replicate on a second board | Read [docs/next.md](docs/next.md) and [CONTRIBUTING.md](CONTRIBUTING.md). |
 | Trace upstream ROCm bug reports and PR drafts | Read [docs/upstream-issues.md](docs/upstream-issues.md) and [docs/references.md](docs/references.md). |
 

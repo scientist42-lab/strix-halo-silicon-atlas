@@ -1,9 +1,16 @@
-# Upstream issue and PR drafts
+# Upstream issues, PR comments, and community notes
 
 Concrete, reproducible reports derived from the measurements in `results/`,
-ready to submit to `ROCm/rocm-systems` and community documentation.
+linked to their live upstream ROCm threads.
 
-## 1. PR draft for `ROCm/rocm-systems` (`counter_defs.yaml` for `gfx1151`)
+## Live upstream links (2026-12-28)
+
+- **Counter units & `ALUStalledByLDS` analysis:** [ROCm/rocm-systems#17298](https://github.com/ROCm/rocm-systems/pull/17298#issuecomment-8150424971)
+- **`gfx1151` `rocprofv3` / `aqlprofile` bug report (`SPI_*_CSN`, HIP-Graph KFD hang, `SIGABRT`):** [ROCm/rocm-systems#19226](https://github.com/ROCm/rocm-systems/issues/19226)
+- **ROCm/TheRock community summary & second-board replication thread:** [ROCm/TheRock#10979](https://github.com/ROCm/TheRock/discussions/10979)
+- **Note on `config.yaml` descriptions:** Live `ROCm/rocm-systems` `develop` now populates all 410 `gfx1151` descriptions (`0` empty descriptions), so item 1 below is archived for historical reference against ROCm 10.2 packages.
+
+## 1. Reference notes for `ROCm/rocm-systems` (`counter_defs.yaml` for `gfx1151`)
 
 Target file: `projects/rocprofiler-sdk/source/share/rocprofiler-sdk/counter_defs.yaml`
 

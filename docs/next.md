@@ -15,8 +15,10 @@ droop, different `amd_umc` gating, or shifted CPU-GPU crossover sizes.
 compare hardware invariants (`amd_df` MALL hit rate, `dlc` hit-on-hit /
 no-allocate-on-miss, `hipHostMallocNonCoherent` GL2 caching, `UTCL2` 2 GiB
 reach, `176 VGPR` cliff, `185 / 255` counter liveness) separately from
-board-dependent bandwidths, and archive the second machine's JSON outputs under
-a machine-tagged directory.
+board-dependent bandwidths, and submit results via the
+[Second-Board Replication issue form](https://github.com/scientist42-lab/strix-halo-silicon-atlas/issues/new?template=second-board-replication.yml)
+or [Discussions](https://github.com/scientist42-lab/strix-halo-silicon-atlas/discussions)
+(also cross-linked from [ROCm/TheRock#10979](https://github.com/ROCm/TheRock/discussions/10979)).
 
 ## 2. Characterize XDNA 2 NPU bandwidth and MALL sharing
 
@@ -40,15 +42,18 @@ decode and `B2` idle at `act = 2%`).
 **Next step.** Repeat `probes/probe_dpm_abba.py` from a headless TTY without a
 desktop compositor to tighten per-arm `tok/J` bounds.
 
-## 4. Submit and track upstream ROCm fixes
+## 4. Track upstream ROCm fixes
 
-Four concrete defects are packaged in [upstream-issues.md](upstream-issues.md):
-the `ALUStalledByLDS` `(4/B)` formula bug, legacy quad-cycle prose on `SQ_WAIT_*`,
-the 77 empty `gfx1151` descriptions in `config.yaml`, and the unprogrammed
-`SPI_DEBUG_CNTL.DEBUG_PIPE_SEL` / HIP-Graph + heavy-PMC KFD hang. The new
-`rocBLAS` BF16/FP16 `3.9x` latency cliff at `M = 2..32` vs. `hipBLASLt`
+Three upstream reports from [upstream-issues.md](upstream-issues.md) are live:
+- [ROCm/rocm-systems#17298](https://github.com/ROCm/rocm-systems/pull/17298#issuecomment-8150424971): `gfx1151` 1-cycle unit verification and `ALUStalledByLDS` `(4/B)` batch-count denominator analysis.
+- [ROCm/rocm-systems#19226](https://github.com/ROCm/rocm-systems/issues/19226): 14 zero-valued `SPI_*_CSN` counters, HIP-Graph + heavy-PMC KFD hang (`rc=-6`), and `--replay-mode kernel` / `--spm-beta-enabled` `SIGABRT`.
+- [ROCm/TheRock#10979](https://github.com/ROCm/TheRock/discussions/10979): Strix Halo (`gfx1151`) atlas summary and call for second-board replication.
+
+On live `ROCm/rocm-systems` `develop`, `config.yaml` now contains zero empty
+`gfx1151` descriptions. The `rocBLAS` BF16/FP16 `3.9x` latency cliff at
+`M = 2..32` vs. `hipBLASLt`
 ([Findings, Section 5](findings.md#5-what-are-the-compute-peaks-vgpr-cliff-and-untiled-small-gemm-crossover))
-is also worth re-checking on future ROCm releases.
+remains open for re-checking on future ROCm releases.
 
 ---
 
