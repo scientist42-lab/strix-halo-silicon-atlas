@@ -108,6 +108,17 @@ def check_json_artifacts() -> list[str]:
         if cat.get("base_sweep_live") != bl_live:
             errs.append(f"pmu_255_catalog.json base_sweep_live mismatch ({cat.get('base_sweep_live')} vs {bl_live})")
 
+    sub_dir = ROOT / "submissions"
+    if sub_dir.exists():
+        for jp in sorted(sub_dir.glob("*.json")):
+            txt = jp.read_text(encoding="utf-8")
+            try:
+                json.loads(txt)
+            except json.JSONDecodeError as e:
+                errs.append(f"{jp.relative_to(ROOT)}: invalid JSON: {e}")
+            if HOME_PATH_RE.search(txt):
+                errs.append(f"{jp.relative_to(ROOT)}: contains local /home/<user>/ path")
+
     zenodo = ROOT / ".zenodo.json"
     if zenodo.exists():
         try:

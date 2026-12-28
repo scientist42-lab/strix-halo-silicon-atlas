@@ -23,6 +23,7 @@ GUIDES = (
     "docs/pmu-reference.md",
     "docs/counter-catalog.md",
     "docs/upstream-issues.md",
+    "docs/bundle-schema.md",
 )
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)\)")
 
@@ -47,6 +48,7 @@ def missing_links(path: str, source: str, tracked: set[str]):
 
 def checks():
     yield ["tools/check_measurements.py"]
+    yield ["tools/validate_bundle.py"]
     yield ["scripts/verify_repo.py"]
     yield ["-m", "unittest", "discover", "-s", "tests"]
 

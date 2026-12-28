@@ -11,12 +11,15 @@ retail workstation (BIOS 1.07, 130+ W sustained PPT). Mini-PC and laptop boards
 with lower PPT limits (55 to 95 W) or newer AGESA firmware may show STAPM clock
 droop, different `amd_umc` gating, or shifted CPU-GPU crossover sizes.
 
-**Next step.** Run the probes in `probes/` on a second Strix Halo system,
-compare hardware invariants (`amd_df` MALL hit rate, `dlc` hit-on-hit /
-no-allocate-on-miss, `hipHostMallocNonCoherent` GL2 caching, `UTCL2` 2 GiB
-reach, `176 VGPR` cliff, `185 / 255` counter liveness) separately from
-board-dependent bandwidths, and submit results via the
-[Second-Board Replication issue form](https://github.com/scientist42-lab/strix-halo-silicon-atlas/issues/new?template=second-board-replication.yml)
+**Next step.** Run `python3 tools/collect_bundle.py --profile quick --out submissions/<board>.json`
+(or `--profile full`) on a second Strix Halo system, verify with
+`python3 -I tools/validate_bundle.py`, and compare hardware invariants
+(`amd_df` MALL hit rate, `dlc` hit-on-hit / no-allocate-on-miss,
+`hipHostMallocNonCoherent` GL2 caching, `UTCL2` 2 GiB reach, `176 VGPR` cliff,
+`185 / 255` counter liveness) separately from board-dependent bandwidths via
+`tools/compare_bundles.py` ([bundle schema](bundle-schema.md)). Submit the
+validated bundle via PR under `submissions/`, the
+[Second-Board Replication issue form](https://github.com/scientist42-lab/strix-halo-silicon-atlas/issues/new?template=second-board-replication.yml),
 or [Discussions](https://github.com/scientist42-lab/strix-halo-silicon-atlas/discussions)
 (also cross-linked from [ROCm/TheRock#10979](https://github.com/ROCm/TheRock/discussions/10979)).
 

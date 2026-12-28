@@ -1,12 +1,20 @@
 name: Second-Board Replication (Strix Halo gfx1151)
-description: Submit hardware measurements from a second AMD Strix Halo board, BIOS, or ROCm release.
+description: Submit a standardized atlas_bundle_v1 measurement bundle from a second AMD Strix Halo board, BIOS, or ROCm release.
 title: "[Replication] <Board / Mini-PC / Laptop> (BIOS <ver>, ROCm <ver>)"
 labels: ["replication"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for replicating on a second Strix Halo system. Every probe in `probes/` runs offline with Python 3.10+ (standard library only) and emits a compact JSON receipt. Please strip any local user paths or machine UUIDs before pasting.
+        Thank you for replicating on a second Strix Halo system!
+
+        **Recommended 1-command workflow (Python 3.10+ stdlib only, never overwrites `results/`):**
+        ```bash
+        python3 tools/collect_bundle.py --profile quick --out my_board.json
+        python3 -I tools/validate_bundle.py my_board.json
+        python3 -I tools/compare_bundles.py submissions/baseline_bios107_rocm102.json my_board.json --format md
+        ```
+        You can either attach `my_board.json` directly in a PR under `submissions/` (CI validates it automatically) or paste the comparison table and bundle JSON below. Local user paths and disk UUIDs are stripped automatically.
   - type: input
     id: board
     attributes:
@@ -29,17 +37,17 @@ body:
     validations:
       required: true
   - type: textarea
-    id: cmdline
+    id: comparison
     attributes:
-      label: Relevant Kernel Command Line (`cat /proc/cmdline`)
-      placeholder: "e.g. amdgpu.gttsize=... ttm.pages_limit=... transparent_hugepage=madvise"
+      label: Baseline Comparison Table (`tools/compare_bundles.py --format md`)
+      description: Paste the Markdown output from `python3 -I tools/compare_bundles.py submissions/baseline_bios107_rocm102.json my_board.json --format md`.
     validations:
       required: false
   - type: textarea
     id: results
     attributes:
-      label: Probe Outputs / JSON Receipts
-      description: Paste output from `python3 probes/probe_df_mall_counters.py`, `probes/probe_mall_and_tlb.py`, or `probes/probe_dpm_abba.py`.
+      label: Validated `atlas_bundle_v1` JSON (or Link to PR in `submissions/`)
+      description: Paste the validated `my_board.json` content (or attach it / link your PR adding `submissions/<board>.json`).
       render: json
     validations:
       required: true

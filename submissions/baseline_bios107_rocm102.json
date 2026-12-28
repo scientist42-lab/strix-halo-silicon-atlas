@@ -1,0 +1,801 @@
+{
+  "schema_version": "atlas_bundle_v1",
+  "bundle_id": "baseline_bios107_rocm102",
+  "atlas_git_sha": "1b0e8332a0d029850998056342a67121af5780e2",
+  "atlas_git_dirty": false,
+  "provenance": {
+    "schema_version": "strix_provenance_v1",
+    "timestamp_utc": "2026-12-28T00:00:00Z",
+    "board_vendor": null,
+    "board_product": "Retail Strix Halo Workstation (Ryzen AI Max+ 395)",
+    "bios_version": "1.07",
+    "bios_date": null,
+    "agesa_string": null,
+    "os_pretty_name": null,
+    "kernel_release": "7.3.9-1-MANJARO",
+    "kernel_cmdline": "BOOT_IMAGE=/@/boot/vmlinuz-7.3-x86_64 root=UUID=<redacted> rw rootflags=subvol=@ quiet iommu=pt ttm.pages_limit=32505856 amdgpu.lockup_timeout=10000,60000,10000,10000 amdgpu.gpu_recovery=1 splash apparmor=1 security=apparmor udev.log_priority=3 thunderbolt.host_reset=false thunderbolt.clx=0 pcie_aspm.policy=performance pcie_port_pm=off pci=realloc",
+    "linux_firmware_pkg": null,
+    "rocm_version": "10.2",
+    "mesa_version": null,
+    "gpu_pci_device": null,
+    "ttm_pages_limit": 32505856,
+    "ttm_page_pool_size": null,
+    "bios_uma_vram_mib": null,
+    "gtt_total_mib": null,
+    "dram_total_gib": 128.0,
+    "dram_trained_mts": 8000,
+    "vm_swappiness": null,
+    "vm_watermark_boost_factor": null,
+    "platform_profile": null,
+    "dpm_force_level": "auto",
+    "ppt_limit_w": 131.0,
+    "pmu_availability": {
+      "amd_df": true,
+      "amd_l3": false,
+      "amd_iommu": true,
+      "amd_umc_count": 0,
+      "rapl_power": true,
+      "gpu_metrics_bytes": 264
+    },
+    "xdna_accel_nodes": [],
+    "amdnpu_firmware_present": null,
+    "vmswap_kb_pre": null,
+    "vmswap_kb_post": null
+  },
+  "hygiene": {
+    "sanitized": true,
+    "privacy_leaks": 0
+  },
+  "probes": {
+    "df_mall_counters": {
+      "probe_version": "1.0",
+      "status": "ok",
+      "metrics": [
+        {
+          "name": "mall.hit_rate_16mib",
+          "value": 98.78,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "mall.hit_rate_32mib",
+          "value": 98.82,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "mall.hit_rate_64mib",
+          "value": 68.71,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "mall.hit_rate_128mib",
+          "value": 0.65,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "mall.hit_rate_16mib_nt",
+          "value": 0.49,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "mall.bw_16mib_cached",
+          "value": 986.77,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "dram.bw_128mib_cached",
+          "value": 219.55,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "dram.bw_128mib_write",
+          "value": 211.85,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        }
+      ],
+      "controls": [
+        {
+          "name": "df_running_ratio_1_0",
+          "passed": true
+        },
+        {
+          "name": "mall_hit_high_at_16mib",
+          "passed": true
+        },
+        {
+          "name": "nt_bypasses_mall",
+          "passed": true
+        },
+        {
+          "name": "write_only_gcm_read_near_zero",
+          "passed": true
+        }
+      ],
+      "script": "probes/probe_df_mall_counters.py",
+      "raw_sha256": "a7a9966b92123b9e66aa8787d9ba0d5655bc53588a80a53e3934eaebea20bb25",
+      "raw_ref": "results/df_mall_direct_counters.json"
+    },
+    "mall_and_tlb": {
+      "probe_version": "1.0",
+      "status": "ok",
+      "metrics": [
+        {
+          "name": "mall.hot_ref_bw",
+          "value": 732.63,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "mall.cold_ref_bw",
+          "value": 216.65,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "mall.retention_cached_read",
+          "value": 0.0,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 12.0
+        },
+        {
+          "name": "mall.retention_nt_builtin",
+          "value": 93.1,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 12.0
+        },
+        {
+          "name": "mall.retention_isa_slc",
+          "value": -1.6,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 12.0
+        },
+        {
+          "name": "mall.retention_isa_dlc",
+          "value": 95.4,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 12.0
+        },
+        {
+          "name": "mall.retention_cpu_stream",
+          "value": -1.0,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 12.0
+        },
+        {
+          "name": "mall.dlc_clean_flush_bw",
+          "value": 235.61,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "mall.dlc_direct_hot_bw",
+          "value": 636.51,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "tlb.thp_2m_utcl2_busy",
+          "value": 4.0,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 5.0
+        },
+        {
+          "name": "tlb.thp_2m_iommu_pte_misses",
+          "value": 243,
+          "unit": "count",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "tlb.4k_utcl2_busy",
+          "value": 98.8,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 10.0
+        },
+        {
+          "name": "tlb.4k_iommu_pte_misses",
+          "value": 8126,
+          "unit": "count",
+          "kind": "board_dependent"
+        }
+      ],
+      "controls": [
+        {
+          "name": "clean_flush_nt_below_wire_ceiling",
+          "passed": true
+        },
+        {
+          "name": "direct_hot_nt_hits_mall",
+          "passed": true
+        },
+        {
+          "name": "thp_2048mib_verified",
+          "passed": true
+        },
+        {
+          "name": "nt_load_emits_slc_dlc",
+          "passed": true
+        },
+        {
+          "name": "nt_store_emits_glc_slc_dlc",
+          "passed": true
+        },
+        {
+          "name": "isa_dlc_protects_mall",
+          "passed": true
+        }
+      ],
+      "script": "probes/probe_mall_and_tlb.py",
+      "raw_sha256": "11ba49c3d002a141267efbf63366b0d627ab09d6a823b4b90fc46b551cc08f81",
+      "raw_ref": "results/mall_bypass_and_gpu_tlb.json"
+    },
+    "coherence_escape_and_slc_refetch": {
+      "probe_version": "1.0",
+      "status": "ok",
+      "metrics": [
+        {
+          "name": "coherence.hipmalloc_gl2_hit",
+          "value": 97.29,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "coherence.hostreg_default_gl2_hit",
+          "value": 0.07,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "coherence.hostreg_readonly_gl2_hit",
+          "value": 94.53,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "coherence.hostmalloc_noncoherent_gl2_hit",
+          "value": 98.94,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "coherence.managed_coarsegrain_gl2_hit",
+          "value": 97.3,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "coherence.hipmalloc_lat_512kib",
+          "value": 62.89,
+          "unit": "ns",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "coherence.hostreg_default_lat_512kib",
+          "value": 126.3,
+          "unit": "ns",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "coherence.hostreg_readonly_lat_512kib",
+          "value": 68.62,
+          "unit": "ns",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "cache.gl2_halfline_nt_ea_amp",
+          "value": 1.87,
+          "unit": "x",
+          "kind": "invariant"
+        },
+        {
+          "name": "cache.gl2_halfline_dlc_ea_amp",
+          "value": 1.08,
+          "unit": "x",
+          "kind": "invariant"
+        },
+        {
+          "name": "cache.gl2_halfline_nt_gl2_hit",
+          "value": 6.47,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 5.0
+        },
+        {
+          "name": "cache.gl2_halfline_dlc_gl2_hit",
+          "value": 42.9,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 5.0
+        },
+        {
+          "name": "cache.gl2_halfline_dlc_hot_bw",
+          "value": 729.48,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        }
+      ],
+      "controls": [
+        {
+          "name": "escape_arms_restore_gl2",
+          "passed": true
+        },
+        {
+          "name": "coherent_arms_bypass_gl2",
+          "passed": true
+        },
+        {
+          "name": "slc_dlc_bypasses_gl2",
+          "passed": true
+        },
+        {
+          "name": "isa_dlc_keeps_gl2_and_mall",
+          "passed": true
+        },
+        {
+          "name": "xor_checksums_bit_exact",
+          "passed": true
+        }
+      ],
+      "script": "probes/probe_coherence_escape_and_slc_refetch.py",
+      "raw_sha256": "82c003e3a84886758388b4c97529b5b1f5a184170fcadd2deb8f67a636d3705a",
+      "raw_ref": "results/coherence_escape_and_slc_refetch.json"
+    },
+    "gtt_coherence_gap": {
+      "probe_version": "1.0",
+      "status": "ok",
+      "metrics": [
+        {
+          "name": "utcl2.hipmalloc_lat_2048m",
+          "value": 84.6,
+          "unit": "ns",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "utcl2.hipmalloc_lat_4096m",
+          "value": 149.57,
+          "unit": "ns",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "utcl2.noncoherent_lat_2048m",
+          "value": 77.42,
+          "unit": "ns",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "utcl2.noncoherent_gl2_hit_2048m",
+          "value": 99.0,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "utcl2.coherent_step_2g_to_4g_ns",
+          "value": 31.2,
+          "unit": "ns",
+          "kind": "invariant",
+          "tol_abs": 10.0
+        },
+        {
+          "name": "utcl2.default_gl2_hit_2048m",
+          "value": 0.0,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "utcl2.default_busy_4096m",
+          "value": 18.2,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 5.0
+        }
+      ],
+      "controls": [
+        {
+          "name": "noncoherent_restores_gl2",
+          "passed": true
+        },
+        {
+          "name": "utcl2_2gib_step_visible",
+          "passed": true
+        },
+        {
+          "name": "coherent_allocators_bypass_gl2",
+          "passed": true
+        }
+      ],
+      "script": "probes/probe_gtt_coherence_gap.py",
+      "raw_sha256": "778f234ea02146d049861b2e1373fb84145547b42916740905ef8443546060c1",
+      "raw_ref": "results/gtt_coherence_gap.json"
+    },
+    "lds_and_wmma": {
+      "probe_version": "1.0",
+      "status": "ok",
+      "metrics": [
+        {
+          "name": "lds.b64_clean_bw",
+          "value": 8.258,
+          "unit": "TB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "lds.b128_clean_bw",
+          "value": 7.471,
+          "unit": "TB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "lds.b32_pad4b_bw",
+          "value": 4.38,
+          "unit": "TB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "lds.b32_pad4b_conflict_pct",
+          "value": 0.0,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 0.5
+        },
+        {
+          "name": "lds.b32_s32_conflict_pct",
+          "value": 96.9,
+          "unit": "pct",
+          "kind": "invariant",
+          "tol_abs": 2.0
+        },
+        {
+          "name": "compute.wmma_iu4_tops",
+          "value": 109.03,
+          "unit": "TOPS",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "compute.wmma_bf16_tflops",
+          "value": 56.49,
+          "unit": "TFLOPS",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "compute.wmma_iu8_tops",
+          "value": 54.88,
+          "unit": "TOPS",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "compute.vopd_fp32_tflops",
+          "value": 22.77,
+          "unit": "TFLOPS",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "compute.vopd_dual_issue_pct",
+          "value": 100.0,
+          "unit": "pct",
+          "kind": "invariant"
+        },
+        {
+          "name": "compute.vgpr_max_zero_spill",
+          "value": 176,
+          "unit": "count",
+          "kind": "invariant"
+        },
+        {
+          "name": "compute.vgpr_first_spill_bytes",
+          "value": 228,
+          "unit": "B",
+          "kind": "invariant"
+        },
+        {
+          "name": "soak.bf16_15s_retention_pct",
+          "value": 99.799954,
+          "unit": "pct",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "soak.ppt_end_w",
+          "value": 127.69,
+          "unit": "W",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "soak.temp_end_c",
+          "value": 75.0,
+          "unit": "C",
+          "kind": "board_dependent"
+        }
+      ],
+      "controls": [
+        {
+          "name": "lds_padding_zero_conflicts",
+          "passed": true
+        },
+        {
+          "name": "lds_s32_high_conflicts",
+          "passed": true
+        },
+        {
+          "name": "vopd_dual_issue_active",
+          "passed": true
+        },
+        {
+          "name": "vgpr_spill_cliff_detected",
+          "passed": true
+        }
+      ],
+      "script": "probes/probe_lds_and_wmma.py",
+      "raw_sha256": "6cdfbd5fc3b42397d62ec9fa6429b05052f0244b4efa912fd00c43fa586d2585",
+      "raw_ref": "results/lds_and_wmma_roofline.json"
+    },
+    "tiled_gemm_crossover": {
+      "probe_version": "1.0",
+      "status": "ok",
+      "metrics": [
+        {
+          "name": "gemm.m16_wmma_vs_sdot4_speedup",
+          "value": 1.026289,
+          "unit": "x",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "gemm.m128_wmma_vs_sdot4_speedup",
+          "value": 2.244624,
+          "unit": "x",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "gemm.m16_hipblaslt_vs_rocblas_bf16_speedup",
+          "value": 1.83438,
+          "unit": "x",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "gemm.m32_hipblaslt_vs_rocblas_bf16_speedup",
+          "value": 1.859498,
+          "unit": "x",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "gemm.m256_rocblas_i8_tops",
+          "value": 40.1,
+          "unit": "TOPS",
+          "kind": "board_dependent"
+        }
+      ],
+      "controls": [
+        {
+          "name": "exact_int8_zero_error",
+          "passed": true
+        },
+        {
+          "name": "neg_control_corrupt_weight_detected",
+          "passed": true
+        }
+      ],
+      "script": "probes/probe_tiled_gemm_crossover.py",
+      "raw_sha256": "aededb22adebfb84ed45883c6b02dc1c7a6211b448d95e2512d272f9a98b8d69",
+      "raw_ref": "results/tiled_gemm_crossover.json"
+    },
+    "uma_and_gaps": {
+      "probe_version": "1.0",
+      "status": "ok",
+      "metrics": [
+        {
+          "name": "uma.pingpong_one_way_ns",
+          "value": 423.2,
+          "unit": "ns",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "uma.cpu_cold_vs_gpu_async_max_kib",
+          "value": 256,
+          "unit": "KiB",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "uma.cpu_warm_vs_gpu_async_max_kib",
+          "value": 1024,
+          "unit": "KiB",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "uma.gpu_sync_1kib_us",
+          "value": 7.8,
+          "unit": "us",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "uma.gpu_async_1kib_us",
+          "value": 2.19,
+          "unit": "us",
+          "kind": "board_dependent"
+        }
+      ],
+      "controls": [
+        {
+          "name": "pingpong_payload_verified",
+          "passed": true
+        },
+        {
+          "name": "crossover_winners_consistent",
+          "passed": true
+        }
+      ],
+      "script": "probes/probe_uma_and_gaps.py",
+      "raw_sha256": "e77f890c4d42ac1849b74a195d27e41d5e2611b0d743c0a15fb887d57c6c2c84",
+      "raw_ref": "results/uma_coherence_and_special_pmus.json"
+    },
+    "pmu_rocm102": {
+      "probe_version": "1.0",
+      "status": "ok",
+      "metrics": [
+        {
+          "name": "pmu.raw_counters_total",
+          "value": 255,
+          "unit": "count",
+          "kind": "invariant"
+        },
+        {
+          "name": "pmu.base_sweep_live",
+          "value": 182,
+          "unit": "count",
+          "kind": "invariant",
+          "tol_abs": 10.0
+        },
+        {
+          "name": "pmu.spi_csn_live",
+          "value": 0,
+          "unit": "count",
+          "kind": "invariant"
+        },
+        {
+          "name": "pmu.tier_16mib_bw",
+          "value": 402.94,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "pmu.tier_128mib_bw",
+          "value": 220.72,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "pmu.tier_128mib_nt_bw",
+          "value": 245.17,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "pmu.host_amd_umc_devices",
+          "value": 0,
+          "unit": "count",
+          "kind": "diagnostic"
+        }
+      ],
+      "controls": [
+        {
+          "name": "pmu_blocks_discovered",
+          "passed": true
+        },
+        {
+          "name": "tier_calibration_complete",
+          "passed": true
+        }
+      ],
+      "script": "probes/probe_pmu_rocm102.py",
+      "raw_sha256": "d39131bca95eef34697195cdbbe1bbdb8d3b56fcab6c806a1aebba5f083893de",
+      "raw_ref": "results/pmu_rocm102_audit.json"
+    },
+    "dpm_abba": {
+      "probe_version": "1.0",
+      "status": "ok",
+      "metrics": [
+        {
+          "name": "dpm.idle_auto_power_w",
+          "value": 23.195,
+          "unit": "W",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "dpm.idle_high_power_w",
+          "value": 29.2,
+          "unit": "W",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "dpm.mall16m_auto",
+          "value": 1012.45,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "dpm.mall16m_high",
+          "value": 1012.39,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "dpm.dram128m_auto",
+          "value": 233.515,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "dpm.dram128m_high",
+          "value": 233.215,
+          "unit": "GB/s",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "dpm.wmma_bf16_auto",
+          "value": 54.9,
+          "unit": "TFLOPS",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "dpm.wmma_bf16_high",
+          "value": 54.885,
+          "unit": "TFLOPS",
+          "kind": "board_dependent"
+        }
+      ],
+      "controls": [
+        {
+          "name": "abba_order_exact",
+          "passed": true
+        },
+        {
+          "name": "idle_arms_settled",
+          "passed": true
+        },
+        {
+          "name": "micro_steady_samples_sufficient",
+          "passed": true
+        }
+      ],
+      "script": "probes/probe_dpm_abba.py",
+      "raw_sha256": "178c6a1a3f740f51a9e35fdd67524dcc01e8e95fa0040bde081f5d75b5fb4bd5",
+      "raw_ref": "results/dpm_abba_sweep.json"
+    },
+    "nemochonk_95b_forensics": {
+      "probe_version": "1.0",
+      "status": "ok",
+      "metrics": [
+        {
+          "name": "llm.tg16_dispatch_gap_lt10us_pct",
+          "value": 9.298179,
+          "unit": "pct",
+          "kind": "board_dependent"
+        },
+        {
+          "name": "llm.tg16_max_scratch_bytes",
+          "value": 0,
+          "unit": "B",
+          "kind": "invariant"
+        }
+      ],
+      "controls": [
+        {
+          "name": "tg16_zero_register_spill",
+          "passed": true
+        }
+      ],
+      "raw_sha256": "590e000a4e9f591bf9177f7c1e2d4488e4950f4e1bebc28c65b166588c68b367",
+      "raw_ref": "results/nemochonk_95b_forensics.json"
+    }
+  },
+  "notes": "Reference single-board baseline packed from archived results/*.json (raw_ref SHA-256 bound)."
+}

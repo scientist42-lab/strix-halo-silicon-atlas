@@ -111,8 +111,9 @@ AB/BA `DPM=high` vs. `DPM=auto` sweep.
 | Check the numbers, controls, and limits for every experiment | Read [docs/findings.md](docs/findings.md) and run `python3 -I tools/check_measurements.py`. |
 | Check which claims are established versus single-machine observations | Read [docs/status.md](docs/status.md). |
 | Look up a ROCm 10.2 counter, slot limit, or derived-metric bug | Read [docs/pmu-reference.md](docs/pmu-reference.md) and [docs/counter-catalog.md](docs/counter-catalog.md). |
-| Measure MALL or per-master bandwidth on your own Strix Halo | Run `python3 probes/probe_df_mall_counters.py` following [REPRODUCE.md](REPRODUCE.md). |
-| Submit measurements from a second Strix Halo board | Open a [Second-Board Replication](https://github.com/scientist42-lab/strix-halo-silicon-atlas/issues/new?template=second-board-replication.yml) issue or post in [Discussions](https://github.com/scientist42-lab/strix-halo-silicon-atlas/discussions). |
+| Measure MALL or per-master bandwidth on your own Strix Halo | Run `python3 tools/collect_bundle.py --profile quick --out my_board.json` or follow [REPRODUCE.md](REPRODUCE.md). |
+| Understand the standardized, extensible measurement bundle format | Read [docs/bundle-schema.md](docs/bundle-schema.md) and inspect [submissions/baseline_bios107_rocm102.json](submissions/baseline_bios107_rocm102.json). |
+| Submit measurements from a second Strix Halo board | Open a PR adding a validated JSON bundle under `submissions/`, or open a [Second-Board Replication](https://github.com/scientist42-lab/strix-halo-silicon-atlas/issues/new?template=second-board-replication.yml) issue / [Discussion](https://github.com/scientist42-lab/strix-halo-silicon-atlas/discussions). |
 | Pick an open question or replicate on a second board | Read [docs/next.md](docs/next.md) and [CONTRIBUTING.md](CONTRIBUTING.md). |
 | Trace upstream ROCm bug reports and PR drafts | Read [docs/upstream-issues.md](docs/upstream-issues.md) and [docs/references.md](docs/references.md). |
 

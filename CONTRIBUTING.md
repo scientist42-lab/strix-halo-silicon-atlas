@@ -42,8 +42,12 @@ assumption or probe fails on recheck, downgrade every dependent row in
 - Never alter an archived JSON output or weaken a verifier check just to make a
   test pass.
 - When replicating an existing probe on a second Strix Halo board or newer ROCm
-  release, keep the original dataset intact and record the new machine's BIOS,
-  PPT limit, kernel, and ROCm versions alongside its results.
+  release, keep the original `results/` dataset intact. Run
+  `python3 tools/collect_bundle.py --profile quick --out submissions/<board>.json`
+  (or `--profile full`), verify with `python3 -I tools/validate_bundle.py`, and
+  compare against `submissions/baseline_bios107_rocm102.json` via
+  `tools/compare_bundles.py`. See [docs/bundle-schema.md](docs/bundle-schema.md)
+  for adding new probe domains without changing the schema.
 
 ## 4. Run the offline project check before opening a PR
 

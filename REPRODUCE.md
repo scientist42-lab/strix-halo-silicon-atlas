@@ -35,7 +35,31 @@ sudo sysctl -w kernel.perf_event_paranoid=-1
 sudo modprobe amd-uncore
 ```
 
-## 3. Run the standalone probes
+## 3. Run the standardized replication bundle (recommended)
+
+To collect a single, sanitized, machine-comparable `atlas_bundle_v1` JSON file
+with automatic hardware/BIOS/ROCm provenance without overwriting archived
+`results/*.json` files, run:
+
+```bash
+# Quick 3-probe core replication bundle (~1-2 min)
+python3 tools/collect_bundle.py --profile quick --out submissions/my_board.json
+
+# Validate schema, SHA-256 payload bindings, and zero path/UUID leaks
+python3 -I tools/validate_bundle.py submissions/my_board.json
+
+# Compare invariants vs. board-dependent deltas against the single-board baseline
+python3 -I tools/compare_bundles.py submissions/baseline_bios107_rocm102.json submissions/my_board.json --format md
+
+# Export tidy CSV or JSONL for notebooks, plotting, or DuckDB
+python3 -I tools/compare_bundles.py submissions/baseline_bios107_rocm102.json submissions/my_board.json --format csv --out boards.csv
+```
+
+Use `--profile full` for all 9 standalone probes, or attach future/custom probe
+scripts with `--extra-probe id=path/to/probe.py`. See
+[docs/bundle-schema.md](docs/bundle-schema.md) for the full schema contract.
+
+## 4. Run individual standalone probes
 
 Run from the repository root while the GPU is idle (`gpu_busy_percent <= 2%`):
 
@@ -68,7 +92,7 @@ python3 probes/probe_dpm_abba.py
 python3 probes/probe_coherence_escape_and_slc_refetch.py
 ```
 
-## 4. Optional LLM profiling (`NemoChonk-95B` / `llama-bench`)
+## 5. Optional LLM profiling (`NemoChonk-95B` / `llama-bench`)
 
 Requires a local `llama.cpp` ROCm build and GGUF weights (not included in this
 repository):
@@ -89,7 +113,7 @@ rocprofv3 --att --att-target-cu 0 --kernel-include-regex "mul_mat_vec_q" \
   --kernel-iteration-range "[2-2]" -- <llama-bench cmd>
 ```
 
-## 5. Regenerate figures and counter catalog
+## 6. Regenerate figures and counter catalog
 
 ```bash
 python3 scripts/generate_figures.py
